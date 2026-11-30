@@ -15,6 +15,7 @@ import {
   Handshake,
   MessageCircle,
   Bell,
+  ShieldBan,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
@@ -151,6 +152,14 @@ function Dashboard() {
                 {unreadCount > 99 ? "99+" : unreadCount}
               </span>
             )}
+          </button>
+          <button
+            type="button"
+            className="sidebar-link"
+            onClick={() => navigate("/blocked-users")}
+          >
+            <ShieldBan size={19} />
+            Blocked Users
           </button>
 
           <a href="#settings" className="sidebar-link">
