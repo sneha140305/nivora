@@ -5,7 +5,7 @@ from app.models.connection import ConnectionRequest
 from app.models.user import User
 from app.models.user_block import UserBlock
 from app.models.user_report import UserReport
-
+from app.models.profile import LifestyleProfile
 
 def block_user(db: Session, blocker_id: int, blocked_id: int):
     if blocker_id == blocked_id:
@@ -79,12 +79,40 @@ def unblock_user(db: Session, blocker_id: int, blocked_id: int):
 
 
 def get_blocked_users(db: Session, blocker_id: int):
-    return (
-        db.query(UserBlock)
+    blocked_records = (
+        db.query(
+            UserBlock,
+            User.full_name,
+            User.profile_photo_url,
+            LifestyleProfile.city,
+        )
+        .join(User, User.id == UserBlock.blocked_id)
+        .outerjoin(
+            LifestyleProfile,
+            LifestyleProfile.user_id == User.id,
+        )
         .filter(UserBlock.blocker_id == blocker_id)
         .order_by(UserBlock.created_at.desc())
         .all()
     )
+
+    return [
+        {
+            "id": block.id,
+            "blocker_id": block.blocker_id,
+            "blocked_id": block.blocked_id,
+            "created_at": block.created_at,
+            "blocked_user_name": full_name,
+            "blocked_user_profile_photo_url": profile_photo_url,
+            "blocked_user_city": city,
+        }
+        for (
+            block,
+            full_name,
+            profile_photo_url,
+            city,
+        ) in blocked_records
+    ]
 
 
 def is_blocked(db: Session, user_one_id: int, user_two_id: int) -> bool:

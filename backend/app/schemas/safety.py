@@ -12,7 +12,6 @@ ReportReason = Literal[
     "other",
 ]
 
-
 class UserBlockResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -20,7 +19,9 @@ class UserBlockResponse(BaseModel):
     blocker_id: int
     blocked_id: int
     created_at: datetime
-
+    blocked_user_name: str | None = None
+    blocked_user_profile_photo_url: str | None = None
+    blocked_user_city: str | None = None
 
 class UserReportCreate(BaseModel):
     reason: ReportReason
