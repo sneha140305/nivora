@@ -38,3 +38,11 @@ def migrate_profile_photo_columns():
                     "ADD COLUMN token_version INTEGER NOT NULL DEFAULT 0"
                 )
             )
+
+        if "last_seen_at" not in existing_columns:
+            connection.execute(
+                text(
+                    "ALTER TABLE users "
+                    "ADD COLUMN last_seen_at DATETIME"
+                )
+            )
