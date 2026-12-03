@@ -183,7 +183,6 @@ def test_mark_messages_as_read(client):
 
     assert conversations.json()[0]["unread_count"] == 0
 
-
 def test_cannot_message_yourself(client):
     headers, user_id = create_user(
         client, "self_message@example.com"
@@ -196,3 +195,34 @@ def test_cannot_message_yourself(client):
     )
 
     assert response.status_code == 400
+
+def test_accepted_connection_without_messages_appears_in_conversations(client):
+    sender_headers, _ = create_user(
+        client, "empty_chat_sender@example.com", "Sender"
+    )
+    receiver_headers, receiver_id = create_user(
+        client, "empty_chat_receiver@example.com", "Receiver"
+    )
+
+    create_accepted_connection(
+        client,
+        sender_headers,
+        receiver_headers,
+        receiver_id,
+    )
+
+    conversations = client.get(
+        "/api/messages/conversations",
+        headers=sender_headers,
+    )
+
+    assert conversations.status_code == 200
+    assert len(conversations.json()) == 1
+
+    conversation = conversations.json()[0]
+
+    assert conversation["user_id"] == receiver_id
+    assert conversation["full_name"] == "Receiver"
+    assert conversation["last_message"] is None
+    assert conversation["last_message_at"] is None
+    assert conversation["unread_count"] == 0

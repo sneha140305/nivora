@@ -163,9 +163,6 @@ def get_conversations(
             .first()
         )
 
-        if not last_message:
-            continue
-
         unread_count = (
             db.query(func.count(Message.id))
             .filter(
@@ -181,14 +178,18 @@ def get_conversations(
                 user_id=user_id,
                 full_name=other_user.full_name,
                 profile_photo_url=other_user.profile_photo_url,
-                last_message=last_message.content,
-                last_message_at=last_message.created_at,
+                last_message=last_message.content if last_message else None,
+                last_message_at=last_message.created_at if last_message else None,
                 unread_count=unread_count or 0,
             )
         )
 
     conversations.sort(
-        key=lambda conversation: conversation.last_message_at,
+        key=lambda conversation: (
+            conversation.last_message_at.timestamp()
+            if conversation.last_message_at
+            else 0
+        ),
         reverse=True,
     )
 
