@@ -29,3 +29,5 @@ class ConversationResponse(BaseModel):
     last_message: str | None = None
     last_message_at: datetime | None = None
     unread_count: int = 0
+    is_online: bool = False
+    last_seen_at: datetime | None = None

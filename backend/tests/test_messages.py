@@ -1,3 +1,6 @@
+from conftest import TestingSessionLocal
+from app.models.user_block import UserBlock
+
 def create_user(client, email, full_name="Test User"):
     registration = client.post(
         "/api/auth/register",
@@ -226,3 +229,74 @@ def test_accepted_connection_without_messages_appears_in_conversations(client):
     assert conversation["last_message"] is None
     assert conversation["last_message_at"] is None
     assert conversation["unread_count"] == 0
+
+def test_conversations_include_online_presence(client):
+    viewer_headers, _ = create_user(
+        client, "conversation_presence_viewer@example.com"
+    )
+    user_headers, user_id = create_user(
+        client, "conversation_presence_user@example.com"
+    )
+
+    create_accepted_connection(
+        client,
+        viewer_headers,
+        user_headers,
+        user_id,
+    )
+
+    heartbeat = client.post(
+        "/api/presence/heartbeat",
+        headers=user_headers,
+    )
+    assert heartbeat.status_code == 200
+
+    response = client.get(
+        "/api/messages/conversations",
+        headers=viewer_headers,
+    )
+
+    assert response.status_code == 200
+    assert len(response.json()) == 1
+
+    conversation = response.json()[0]
+
+    assert conversation["user_id"] == user_id
+    assert conversation["is_online"] is True
+    assert conversation["last_seen_at"] is not None
+
+
+def test_blocked_users_are_excluded_from_conversations(client):
+    viewer_headers, viewer_id = create_user(
+        client, "conversation_blocker@example.com"
+    )
+    blocked_headers, blocked_id = create_user(
+        client, "conversation_blocked@example.com"
+    )
+
+    create_accepted_connection(
+        client,
+        viewer_headers,
+        blocked_headers,
+        blocked_id,
+    )
+
+    db = TestingSessionLocal()
+    try:
+        db.add(
+            UserBlock(
+                blocker_id=viewer_id,
+                blocked_id=blocked_id,
+            )
+        )
+        db.commit()
+    finally:
+        db.close()
+
+    response = client.get(
+        "/api/messages/conversations",
+        headers=viewer_headers,
+    )
+
+    assert response.status_code == 200
+    assert response.json() == []

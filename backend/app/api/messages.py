@@ -5,6 +5,7 @@ from sqlalchemy import and_, desc, func, or_
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_current_user
+from app.api.presence import calculate_presence
 from app.database.session import get_db
 from app.models import ConnectionRequest, Message, User
 from app.schemas.message import (
@@ -144,6 +145,8 @@ def get_conversations(
 
         if not other_user or not other_user.is_active:
             continue
+        if is_blocked(db, current_user.id, user_id):
+            continue
 
         last_message = (
             db.query(Message)
@@ -181,6 +184,8 @@ def get_conversations(
                 last_message=last_message.content if last_message else None,
                 last_message_at=last_message.created_at if last_message else None,
                 unread_count=unread_count or 0,
+                is_online=calculate_presence(other_user.last_seen_at),
+                last_seen_at=other_user.last_seen_at,
             )
         )
 
