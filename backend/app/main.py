@@ -9,6 +9,7 @@ from app.api.notifications import router as notifications_router
 from app.api.presence import router as presence_router
 from app.api.profile import router as profile_router
 from app.api.safety import router as safety_router
+from app.api.typing import router as typing_router
 from app.database.base import Base
 from app.database.migrations import migrate_profile_photo_columns
 from app.database.session import engine
@@ -42,6 +43,8 @@ app.include_router(messages_router)
 app.include_router(notifications_router)
 app.include_router(safety_router)
 app.include_router(presence_router)
+app.include_router(typing_router)
+
 
 @app.get("/")
 def home():

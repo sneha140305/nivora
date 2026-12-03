@@ -1,5 +1,7 @@
 from conftest import TestingSessionLocal
+
 from app.models.user_block import UserBlock
+
 
 def create_user(client, email, full_name="Test User"):
     registration = client.post(
@@ -300,3 +302,119 @@ def test_blocked_users_are_excluded_from_conversations(client):
 
     assert response.status_code == 200
     assert response.json() == []
+
+def test_typing_indicator_lifecycle(client):
+    sender_headers, sender_id = create_user(
+        client, "typing_sender@example.com", "Sender"
+    )
+    receiver_headers, receiver_id = create_user(
+        client, "typing_receiver@example.com", "Receiver"
+    )
+
+    create_accepted_connection(
+        client,
+        sender_headers,
+        receiver_headers,
+        receiver_id,
+    )
+
+    # Initially, the receiver should not see a typing indicator.
+    initial = client.get(
+        f"/api/messages/chat/{sender_id}/typing",
+        headers=receiver_headers,
+    )
+
+    assert initial.status_code == 200
+    assert initial.json()["is_typing"] is False
+
+    # Sender starts typing.
+    started = client.post(
+        f"/api/messages/chat/{receiver_id}/typing",
+        headers=sender_headers,
+    )
+
+    assert started.status_code == 200
+
+    # Receiver sees the typing indicator.
+    active = client.get(
+        f"/api/messages/chat/{sender_id}/typing",
+        headers=receiver_headers,
+    )
+
+    assert active.status_code == 200
+    assert active.json()["is_typing"] is True
+
+    # Sender stops typing.
+    stopped = client.delete(
+        f"/api/messages/chat/{receiver_id}/typing",
+        headers=sender_headers,
+    )
+
+    assert stopped.status_code == 200
+
+    # Receiver no longer sees the typing indicator.
+    inactive = client.get(
+        f"/api/messages/chat/{sender_id}/typing",
+        headers=receiver_headers,
+    )
+
+    assert inactive.status_code == 200
+    assert inactive.json()["is_typing"] is False
+
+
+def test_typing_indicator_requires_accepted_connection(client):
+    sender_headers, _ = create_user(
+        client, "typing_unconnected_sender@example.com"
+    )
+    _, receiver_id = create_user(
+        client, "typing_unconnected_receiver@example.com"
+    )
+
+    response = client.post(
+        f"/api/messages/chat/{receiver_id}/typing",
+        headers=sender_headers,
+    )
+
+    assert response.status_code == 403
+
+
+def test_typing_indicator_rejects_blocked_users(client):
+    sender_headers, sender_id = create_user(
+        client, "typing_blocked_sender@example.com"
+    )
+    receiver_headers, receiver_id = create_user(
+        client, "typing_blocked_receiver@example.com"
+    )
+
+    create_accepted_connection(
+        client,
+        sender_headers,
+        receiver_headers,
+        receiver_id,
+    )
+
+    db = TestingSessionLocal()
+
+    try:
+        db.add(
+            UserBlock(
+                blocker_id=receiver_id,
+                blocked_id=sender_id,
+            )
+        )
+        db.commit()
+    finally:
+        db.close()
+
+    response = client.get(
+        f"/api/messages/chat/{sender_id}/typing",
+        headers=receiver_headers,
+    )
+
+    assert response.status_code == 403
+
+
+def test_typing_indicator_requires_authentication(client):
+    response = client.get("/api/messages/chat/1/typing")
+
+    assert response.status_code == 401
