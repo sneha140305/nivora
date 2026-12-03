@@ -30,6 +30,28 @@ export function AuthProvider({ children }) {
     verifySession();
   }, []);
 
+  // Update online presence every 30 seconds.
+  useEffect(() => {
+    if (!user) return undefined;
+
+    const sendHeartbeat = async () => {
+      try {
+        await apiRequest("/api/presence/heartbeat", {
+          method: "POST",
+        });
+      } catch (error) {
+        console.error("Unable to update online presence:", error);
+      }
+    };
+
+    // Send the first heartbeat immediately.
+    sendHeartbeat();
+
+    const interval = setInterval(sendHeartbeat, 30000);
+
+    return () => clearInterval(interval);
+  }, [user]);
+
   const logout = () => {
     localStorage.removeItem("nivora_token");
     setUser(null);
