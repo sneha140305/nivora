@@ -13,6 +13,28 @@ import { apiRequest } from "../services/api";
 
 import "./Conversation.css";
 
+function formatLastSeen(date) {
+  if (!date) return "Offline";
+
+  const lastSeen = new Date(date);
+
+  if (Number.isNaN(lastSeen.getTime())) return "Offline";
+
+  const diffMinutes = Math.max(
+    0,
+    Math.floor((Date.now() - lastSeen.getTime()) / 60000)
+  );
+
+  if (diffMinutes < 1) return "Last seen just now";
+  if (diffMinutes < 60) return `Last seen ${diffMinutes}m ago`;
+
+  const hours = Math.floor(diffMinutes / 60);
+
+  if (hours < 24) return `Last seen ${hours}h ago`;
+
+  return `Last seen ${Math.floor(hours / 24)}d ago`;
+}
+
 function Conversation() {
   const { userId } = useParams();
   const { user } = useAuth();
@@ -24,6 +46,7 @@ function Conversation() {
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
+  const [presence, setPresence] = useState(null);
 
   const bottomRef = useRef(null);
 
@@ -41,6 +64,15 @@ function Conversation() {
       setError(err.message || "Unable to load messages.");
     } finally {
       setLoading(false);
+    }
+  }, [userId]);
+
+  const fetchPresence = useCallback(async () => {
+    try {
+      const data = await apiRequest(`/api/presence/${userId}`);
+      setPresence(data);
+    } catch {
+      setPresence(null);
     }
   }, [userId]);
 
@@ -71,7 +103,6 @@ function Conversation() {
 
   useEffect(() => {
     const timer = setTimeout(fetchMessages, 0);
-
     const interval = setInterval(fetchMessages, 5000);
 
     return () => {
@@ -79,6 +110,16 @@ function Conversation() {
       clearInterval(interval);
     };
   }, [fetchMessages]);
+
+  useEffect(() => {
+    const timer = setTimeout(fetchPresence, 0);
+    const interval = setInterval(fetchPresence, 30000);
+
+    return () => {
+      clearTimeout(timer);
+      clearInterval(interval);
+    };
+  }, [fetchPresence]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({
@@ -137,22 +178,34 @@ function Conversation() {
           <ArrowLeft size={19} />
         </Link>
 
-       <div className="conversation-user-avatar">
-        {roommatePhotoUrl ? (
-          <img
-            src={roommatePhotoUrl}
-            alt={roommateName}
-          />
-        ) : (
-          roommateName.charAt(0).toUpperCase()
-        )}
-      </div>
+        <div className="conversation-user-avatar">
+          {roommatePhotoUrl ? (
+            <img
+              src={roommatePhotoUrl}
+              alt={roommateName}
+            />
+          ) : (
+            roommateName.charAt(0).toUpperCase()
+          )}
+        </div>
 
         <div className="conversation-user-info">
           <h2>{roommateName}</h2>
-          <span>
-            <span className="conversation-online-dot" />
-            NIVORA Connection
+
+          <span
+            className={`conversation-presence ${
+              presence?.is_online ? "is-online" : "is-offline"
+            }`}
+          >
+            {presence?.is_online && (
+              <span className="conversation-online-dot" />
+            )}
+
+            {presence === null
+              ? "Checking status..."
+              : presence.is_online
+                ? "Online"
+                : formatLastSeen(presence.last_seen_at)}
           </span>
         </div>
 

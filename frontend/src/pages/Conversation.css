@@ -66,6 +66,14 @@
   font-size: 12px;
 }
 
+.conversation-user-info > span.is-online {
+  color: #39845a;
+}
+
+.conversation-user-info > span.is-offline {
+  color: var(--color-muted);
+}
+
 .conversation-online-dot {
   width: 7px;
   height: 7px;
