@@ -47,8 +47,11 @@ function Conversation() {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const [presence, setPresence] = useState(null);
+  const [isRoommateTyping, setIsRoommateTyping] = useState(false);
 
   const bottomRef = useRef(null);
+  const lastTypingUpdateRef = useRef(0);
+  const typingActiveRef = useRef(false);
 
   const fetchMessages = useCallback(async () => {
     try {
@@ -73,6 +76,33 @@ function Conversation() {
       setPresence(data);
     } catch {
       setPresence(null);
+    }
+  }, [userId]);
+
+  const fetchTypingStatus = useCallback(async () => {
+    try {
+      const data = await apiRequest(
+        `/api/messages/chat/${userId}/typing`
+      );
+
+      setIsRoommateTyping(data.is_typing);
+    } catch {
+      setIsRoommateTyping(false);
+    }
+  }, [userId]);
+
+  const stopTyping = useCallback(async () => {
+    if (!typingActiveRef.current) return;
+
+    typingActiveRef.current = false;
+    lastTypingUpdateRef.current = 0;
+
+    try {
+      await apiRequest(`/api/messages/chat/${userId}/typing`, {
+        method: "DELETE",
+      });
+    } catch {
+      // Backend expiry handles missed stop requests.
     }
   }, [userId]);
 
@@ -122,6 +152,28 @@ function Conversation() {
   }, [fetchPresence]);
 
   useEffect(() => {
+    const timer = setTimeout(fetchTypingStatus, 0);
+    const interval = setInterval(fetchTypingStatus, 2000);
+
+    return () => {
+      clearTimeout(timer);
+      clearInterval(interval);
+    };
+  }, [fetchTypingStatus]);
+
+  useEffect(() => {
+    return () => {
+      if (typingActiveRef.current) {
+        apiRequest(`/api/messages/chat/${userId}/typing`, {
+          method: "DELETE",
+        }).catch(() => {
+          // Backend expiry handles missed stop requests.
+        });
+      }
+    };
+  }, [userId]);
+
+  useEffect(() => {
     bottomRef.current?.scrollIntoView({
       behavior: "smooth",
       block: "end",
@@ -135,6 +187,29 @@ function Conversation() {
       hour: "numeric",
       minute: "2-digit",
     });
+  };
+
+  const handleContentChange = (event) => {
+    const value = event.target.value;
+    setContent(value);
+
+    if (!value.trim()) {
+      stopTyping();
+      return;
+    }
+
+    const now = Date.now();
+
+    if (now - lastTypingUpdateRef.current >= 2000) {
+      lastTypingUpdateRef.current = now;
+      typingActiveRef.current = true;
+
+      apiRequest(`/api/messages/chat/${userId}/typing`, {
+        method: "POST",
+      }).catch(() => {
+        // Typing indicators should not interrupt message composition.
+      });
+    }
   };
 
   const handleSend = async (event) => {
@@ -156,6 +231,7 @@ function Conversation() {
       });
 
       setContent("");
+      await stopTyping();
       await fetchMessages();
     } catch (err) {
       setError(err.message || "Unable to send message.");
@@ -207,6 +283,12 @@ function Conversation() {
                 ? "Online"
                 : formatLastSeen(presence.last_seen_at)}
           </span>
+
+          {isRoommateTyping && (
+            <span className="conversation-typing">
+              {roommateName} is typing...
+            </span>
+          )}
         </div>
 
         <MessageCircle
@@ -289,8 +371,9 @@ function Conversation() {
         <div className="conversation-input-wrapper">
           <textarea
             value={content}
-            onChange={(event) => setContent(event.target.value)}
+            onChange={handleContentChange}
             onKeyDown={handleKeyDown}
+            onBlur={stopTyping}
             placeholder="Write a message..."
             maxLength={2000}
             rows={1}

@@ -74,6 +74,23 @@
   color: var(--color-muted);
 }
 
+.conversation-user-info > .conversation-typing {
+  color: var(--color-primary);
+  font-size: 12px;
+  font-weight: 500;
+  animation: typing-fade 1.5s ease-in-out infinite;
+}
+
+@keyframes typing-fade {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+
+  50% {
+    opacity: 1;
+  }
+}
 .conversation-online-dot {
   width: 7px;
   height: 7px;
