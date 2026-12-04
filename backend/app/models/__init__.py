@@ -6,6 +6,7 @@ from app.models.typing_status import TypingStatus
 from app.models.user import User
 from app.models.user_block import UserBlock
 from app.models.user_report import UserReport
+from app.models.user_favorite import UserFavorite
 
 __all__ = [
     "ConnectionRequest",
@@ -16,4 +17,5 @@ __all__ = [
     "User",
     "UserBlock",
     "UserReport",
+    "UserFavorite"
 ]

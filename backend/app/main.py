@@ -14,6 +14,8 @@ from app.database.base import Base
 from app.database.migrations import migrate_profile_photo_columns
 from app.database.session import engine
 from app.models import LifestyleProfile, Notification, User  # noqa: F401
+from app.api.favorites import router as favorites_router
+from app.models import UserFavorite  # noqa: F401
 
 # Create database tables
 Base.metadata.create_all(bind=engine)
@@ -44,7 +46,7 @@ app.include_router(notifications_router)
 app.include_router(safety_router)
 app.include_router(presence_router)
 app.include_router(typing_router)
-
+app.include_router(favorites_router)
 
 @app.get("/")
 def home():
@@ -52,7 +54,6 @@ def home():
         "message": "Welcome to NIVORA API",
         "status": "running",
     }
-
 
 @app.get("/health")
 def health():

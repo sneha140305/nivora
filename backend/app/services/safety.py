@@ -6,6 +6,7 @@ from app.models.user import User
 from app.models.user_block import UserBlock
 from app.models.user_report import UserReport
 from app.models.profile import LifestyleProfile
+from app.models.user_favorite import UserFavorite
 
 def block_user(db: Session, blocker_id: int, blocked_id: int):
     if blocker_id == blocked_id:
@@ -53,6 +54,19 @@ def block_user(db: Session, blocker_id: int, blocked_id: int):
         )
     ).delete(synchronize_session=False)
 
+    # Remove favourite relationships in either direction.
+    db.query(UserFavorite).filter(
+        or_(
+            (
+                (UserFavorite.user_id == blocker_id)
+                & (UserFavorite.favorite_user_id == blocked_id)
+            ),
+            (
+                (UserFavorite.user_id == blocked_id)
+                & (UserFavorite.favorite_user_id == blocker_id)
+            ),
+        )
+    ).delete(synchronize_session=False)
     db.commit()
     db.refresh(block)
 
