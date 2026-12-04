@@ -38,6 +38,10 @@ function Discover() {
   const [connectingId, setConnectingId] = useState(null);
   const [connectionMessages, setConnectionMessages] = useState({});
 
+  const [favoriteIds, setFavoriteIds] = useState([]);
+  const [favoriteBusyId, setFavoriteBusyId] = useState(null);
+  const [favoriteMessages, setFavoriteMessages] = useState({});
+
   const fetchMatches = async (selectedCity = "") => {
     setLoading(true);
     setError("");
@@ -104,10 +108,22 @@ function Discover() {
     }
   };
 
+  const fetchFavorites = async () => {
+    try {
+      const data = await apiRequest("/api/favorites");
+      setFavoriteIds(
+        (data || []).map((favorite) => Number(favorite.favorite_user_id))
+      );
+    } catch (err) {
+      console.error("Unable to load favorites:", err);
+    }
+  };
+
   useEffect(() => {
     const timer = window.setTimeout(() => {
       fetchMatches();
       fetchConnectionStatuses();
+      fetchFavorites();
     }, 0);
 
     return () => window.clearTimeout(timer);
@@ -153,6 +169,51 @@ function Discover() {
       await fetchConnectionStatuses();
     } finally {
       setConnectingId(null);
+    }
+  };
+
+  const handleFavoriteToggle = async (userId) => {
+    const isFavorite = favoriteIds.includes(Number(userId));
+
+    setFavoriteBusyId(userId);
+    setFavoriteMessages((previous) => ({
+      ...previous,
+      [userId]: "",
+    }));
+
+    try {
+      if (isFavorite) {
+        await apiRequest(`/api/favorites/${userId}`, {
+          method: "DELETE",
+        });
+
+        setFavoriteIds((previous) =>
+          previous.filter((id) => id !== Number(userId))
+        );
+
+        setFavoriteMessages((previous) => ({
+          ...previous,
+          [userId]: "Removed from Saved Roommates.",
+        }));
+      } else {
+        await apiRequest(`/api/favorites/${userId}`, {
+          method: "POST",
+        });
+
+        setFavoriteIds((previous) => [...previous, Number(userId)]);
+
+        setFavoriteMessages((previous) => ({
+          ...previous,
+          [userId]: "Added to Saved Roommates!",
+        }));
+      }
+    } catch (err) {
+      setFavoriteMessages((previous) => ({
+        ...previous,
+        [userId]: err.message || "Unable to update favorites.",
+      }));
+    } finally {
+      setFavoriteBusyId(null);
     }
   };
 
@@ -646,6 +707,29 @@ function Discover() {
                   )}
 
                   <div className="quick-connect-section">
+                    <button
+                      type="button"
+                      className={`favorite-toggle-button ${
+                        favoriteIds.includes(Number(match.user_id))
+                          ? "saved"
+                          : ""
+                      }`}
+                      onClick={() => handleFavoriteToggle(match.user_id)}
+                      disabled={favoriteBusyId === match.user_id}
+                    >
+                      {favoriteBusyId === match.user_id
+                        ? "Saving..."
+                        : favoriteIds.includes(Number(match.user_id))
+                          ? "? Saved"
+                          : "? Save Roommate"}
+                    </button>
+
+                    {favoriteMessages[match.user_id] && (
+                      <p className="favorite-inline-message">
+                        {favoriteMessages[match.user_id]}
+                      </p>
+                    )}
+
                     {renderConnectionButton(match.user_id)}
 
                     {connectionMessages[match.user_id] && (
