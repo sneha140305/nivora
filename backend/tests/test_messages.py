@@ -59,7 +59,6 @@ def create_accepted_connection(
 
 def test_messages_require_authentication(client):
     response = client.get("/api/messages/conversations")
-
     assert response.status_code == 401
 
 
@@ -146,7 +145,6 @@ def test_conversations_show_unread_messages(client):
     assert conversations.status_code == 200
     assert len(conversations.json()) == 1
     assert conversations.json()[0]["full_name"] == "Sender"
-    assert "profile_photo_url" in conversations.json()[0]
     assert conversations.json()[0]["profile_photo_url"] is None
     assert conversations.json()[0]["last_message"] == "First message"
     assert conversations.json()[0]["unread_count"] == 1
@@ -188,6 +186,7 @@ def test_mark_messages_as_read(client):
 
     assert conversations.json()[0]["unread_count"] == 0
 
+
 def test_cannot_message_yourself(client):
     headers, user_id = create_user(
         client, "self_message@example.com"
@@ -200,6 +199,7 @@ def test_cannot_message_yourself(client):
     )
 
     assert response.status_code == 400
+
 
 def test_accepted_connection_without_messages_appears_in_conversations(client):
     sender_headers, _ = create_user(
@@ -231,6 +231,7 @@ def test_accepted_connection_without_messages_appears_in_conversations(client):
     assert conversation["last_message"] is None
     assert conversation["last_message_at"] is None
     assert conversation["unread_count"] == 0
+
 
 def test_conversations_include_online_presence(client):
     viewer_headers, _ = create_user(
@@ -303,6 +304,7 @@ def test_blocked_users_are_excluded_from_conversations(client):
     assert response.status_code == 200
     assert response.json() == []
 
+
 def test_typing_indicator_lifecycle(client):
     sender_headers, sender_id = create_user(
         client, "typing_sender@example.com", "Sender"
@@ -318,7 +320,6 @@ def test_typing_indicator_lifecycle(client):
         receiver_id,
     )
 
-    # Initially, the receiver should not see a typing indicator.
     initial = client.get(
         f"/api/messages/chat/{sender_id}/typing",
         headers=receiver_headers,
@@ -327,7 +328,6 @@ def test_typing_indicator_lifecycle(client):
     assert initial.status_code == 200
     assert initial.json()["is_typing"] is False
 
-    # Sender starts typing.
     started = client.post(
         f"/api/messages/chat/{receiver_id}/typing",
         headers=sender_headers,
@@ -335,7 +335,6 @@ def test_typing_indicator_lifecycle(client):
 
     assert started.status_code == 200
 
-    # Receiver sees the typing indicator.
     active = client.get(
         f"/api/messages/chat/{sender_id}/typing",
         headers=receiver_headers,
@@ -344,7 +343,6 @@ def test_typing_indicator_lifecycle(client):
     assert active.status_code == 200
     assert active.json()["is_typing"] is True
 
-    # Sender stops typing.
     stopped = client.delete(
         f"/api/messages/chat/{receiver_id}/typing",
         headers=sender_headers,
@@ -352,7 +350,6 @@ def test_typing_indicator_lifecycle(client):
 
     assert stopped.status_code == 200
 
-    # Receiver no longer sees the typing indicator.
     inactive = client.get(
         f"/api/messages/chat/{sender_id}/typing",
         headers=receiver_headers,
@@ -394,7 +391,6 @@ def test_typing_indicator_rejects_blocked_users(client):
     )
 
     db = TestingSessionLocal()
-
     try:
         db.add(
             UserBlock(
@@ -416,5 +412,98 @@ def test_typing_indicator_rejects_blocked_users(client):
 
 def test_typing_indicator_requires_authentication(client):
     response = client.get("/api/messages/chat/1/typing")
-
     assert response.status_code == 401
+
+
+def test_send_image_message(client, monkeypatch):
+    sender_headers, sender_id = create_user(
+        client, "image_sender@example.com", "Sender"
+    )
+    receiver_headers, receiver_id = create_user(
+        client, "image_receiver@example.com", "Receiver"
+    )
+
+    create_accepted_connection(
+        client,
+        sender_headers,
+        receiver_headers,
+        receiver_id,
+    )
+
+    async def mock_upload_chat_image(file):
+        return "https://res.cloudinary.com/demo/image/upload/test.jpg"
+
+    monkeypatch.setattr(
+        "app.api.messages.upload_chat_image",
+        mock_upload_chat_image,
+    )
+
+    response = client.post(
+        f"/api/messages/chat/{receiver_id}/image",
+        headers=sender_headers,
+        files={
+            "file": (
+                "test.jpg",
+                b"fake-image-content",
+                "image/jpeg",
+            )
+        },
+        data={"caption": "Check out this picture!"},
+    )
+
+    assert response.status_code == 201
+    assert response.json()["sender_id"] == sender_id
+    assert response.json()["recipient_id"] == receiver_id
+    assert response.json()["content"] == "Check out this picture!"
+    assert response.json()["image_url"] == (
+        "https://res.cloudinary.com/demo/image/upload/test.jpg"
+    )
+
+    history = client.get(
+        f"/api/messages/chat/{sender_id}",
+        headers=receiver_headers,
+    )
+
+    assert history.status_code == 200
+    assert len(history.json()) == 1
+    assert history.json()[0]["image_url"] is not None
+
+
+def test_send_image_without_caption(client, monkeypatch):
+    sender_headers, _ = create_user(
+        client, "image_only_sender@example.com"
+    )
+    receiver_headers, receiver_id = create_user(
+        client, "image_only_receiver@example.com"
+    )
+
+    create_accepted_connection(
+        client,
+        sender_headers,
+        receiver_headers,
+        receiver_id,
+    )
+
+    async def mock_upload_chat_image(file):
+        return "https://res.cloudinary.com/demo/image/upload/photo.jpg"
+
+    monkeypatch.setattr(
+        "app.api.messages.upload_chat_image",
+        mock_upload_chat_image,
+    )
+
+    response = client.post(
+        f"/api/messages/chat/{receiver_id}/image",
+        headers=sender_headers,
+        files={
+            "file": (
+                "photo.jpg",
+                b"fake-image-content",
+                "image/jpeg",
+            )
+        },
+    )
+
+    assert response.status_code == 201
+    assert response.json()["content"] == "Image"
+    assert response.json()["image_url"].endswith("photo.jpg")

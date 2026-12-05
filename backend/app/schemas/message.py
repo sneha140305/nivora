@@ -20,6 +20,7 @@ class MessageResponse(BaseModel):
     content: str
     created_at: datetime
     read_at: datetime | None
+    image_url: str | None = None
 
 
 class ConversationResponse(BaseModel):

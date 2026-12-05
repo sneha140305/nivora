@@ -46,3 +46,23 @@ def migrate_profile_photo_columns():
                     "ADD COLUMN last_seen_at DATETIME"
                 )
             )
+
+def migrate_message_image_column():
+    inspector = inspect(engine)
+
+    if "messages" not in inspector.get_table_names():
+        return
+
+    existing_columns = {
+        column["name"]
+        for column in inspector.get_columns("messages")
+    }
+
+    if "image_url" not in existing_columns:
+        with engine.begin() as connection:
+            connection.execute(
+                text(
+                    "ALTER TABLE messages "
+                    "ADD COLUMN image_url VARCHAR(500)"
+                )
+            )

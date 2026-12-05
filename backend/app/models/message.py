@@ -57,3 +57,7 @@ class Message(Base):
         DateTime(timezone=True),
         nullable=True,
     )
+    image_url: Mapped[str | None] = mapped_column(
+        String(500),
+        nullable=True,
+    )

@@ -379,3 +379,75 @@
   object-fit: cover;
   border-radius: 50%;
 }
+/* Image sharing */
+
+.conversation-image-button {
+  width: 45px;
+  height: 45px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 13px;
+  color: var(--color-primary);
+  background: var(--color-surface);
+  border: 1px solid rgba(24, 61, 53, 0.13);
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.conversation-image-button:hover {
+  background: #eaf0eb;
+}
+
+.message-image-link {
+  display: block;
+  margin-bottom: 7px;
+}
+
+.message-image {
+  display: block;
+  max-width: 100%;
+  max-height: 300px;
+  object-fit: contain;
+  border-radius: 10px;
+}
+
+.conversation-image-preview {
+  position: absolute;
+  bottom: 85px;
+  left: 30px;
+  display: flex;
+  align-items: flex-start;
+  padding: 6px;
+  background: var(--color-surface);
+  border: 1px solid rgba(24, 61, 53, 0.15);
+  border-radius: 12px;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.1);
+}
+
+.conversation-image-preview img {
+  width: 85px;
+  height: 85px;
+  object-fit: cover;
+  border-radius: 8px;
+}
+
+.conversation-image-preview button {
+  position: absolute;
+  top: -9px;
+  right: -9px;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border: none;
+  border-radius: 50%;
+  background: #a43d2d;
+  color: white;
+  cursor: pointer;
+}
+
+.conversation-composer {
+  position: relative;
+}

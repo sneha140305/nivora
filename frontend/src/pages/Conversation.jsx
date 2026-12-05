@@ -6,6 +6,8 @@ import {
   MessageCircle,
   LoaderCircle,
   CheckCheck,
+  ImagePlus,
+  X,
 } from "lucide-react";
 
 import { useAuth } from "../context/useAuth";
@@ -48,10 +50,13 @@ function Conversation() {
   const [error, setError] = useState("");
   const [presence, setPresence] = useState(null);
   const [isRoommateTyping, setIsRoommateTyping] = useState(false);
+  const [selectedImage, setSelectedImage] = useState(null);
+  const [imagePreview, setImagePreview] = useState("");
 
   const bottomRef = useRef(null);
   const lastTypingUpdateRef = useRef(0);
   const typingActiveRef = useRef(false);
+  const imageInputRef = useRef(null);
 
   const fetchMessages = useCallback(async () => {
     try {
@@ -180,6 +185,14 @@ function Conversation() {
     });
   }, [messages]);
 
+  useEffect(() => {
+    return () => {
+      if (imagePreview) {
+        URL.revokeObjectURL(imagePreview);
+      }
+    };
+  }, [imagePreview]);
+
   const formatTime = (date) => {
     if (!date) return "";
 
@@ -207,8 +220,53 @@ function Conversation() {
       apiRequest(`/api/messages/chat/${userId}/typing`, {
         method: "POST",
       }).catch(() => {
-        // Typing indicators should not interrupt message composition.
+        // Typing indicators should not interrupt composition.
       });
+    }
+  };
+
+  const handleImageSelect = (event) => {
+    const file = event.target.files?.[0];
+
+    if (!file) return;
+
+    const allowedTypes = [
+      "image/jpeg",
+      "image/png",
+      "image/webp",
+    ];
+
+    if (!allowedTypes.includes(file.type)) {
+      setError("Only JPG, PNG, and WEBP images are allowed.");
+      event.target.value = "";
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      setError("Image size must not exceed 5 MB.");
+      event.target.value = "";
+      return;
+    }
+
+    if (imagePreview) {
+      URL.revokeObjectURL(imagePreview);
+    }
+
+    setError("");
+    setSelectedImage(file);
+    setImagePreview(URL.createObjectURL(file));
+  };
+
+  const removeSelectedImage = () => {
+    if (imagePreview) {
+      URL.revokeObjectURL(imagePreview);
+    }
+
+    setSelectedImage(null);
+    setImagePreview("");
+
+    if (imageInputRef.current) {
+      imageInputRef.current.value = "";
     }
   };
 
@@ -217,18 +275,32 @@ function Conversation() {
 
     const messageContent = content.trim();
 
-    if (!messageContent || sending) return;
+    if ((!messageContent && !selectedImage) || sending) return;
 
     try {
       setSending(true);
       setError("");
 
-      await apiRequest(`/api/messages/chat/${userId}`, {
-        method: "POST",
-        body: JSON.stringify({
-          content: messageContent,
-        }),
-      });
+      if (selectedImage) {
+        const formData = new FormData();
+
+        formData.append("file", selectedImage);
+        formData.append("caption", messageContent);
+
+        await apiRequest(`/api/messages/chat/${userId}/image`, {
+          method: "POST",
+          body: formData,
+        });
+
+        removeSelectedImage();
+      } else {
+        await apiRequest(`/api/messages/chat/${userId}`, {
+          method: "POST",
+          body: JSON.stringify({
+            content: messageContent,
+          }),
+        });
+      }
 
       setContent("");
       await stopTyping();
@@ -320,7 +392,10 @@ function Conversation() {
         <div className="conversation-messages">
           {loading ? (
             <div className="conversation-loading">
-              <LoaderCircle size={25} className="conversation-spinner" />
+              <LoaderCircle
+                size={25}
+                className="conversation-spinner"
+              />
               Loading messages...
             </div>
           ) : messages.length === 0 ? (
@@ -337,19 +412,44 @@ function Conversation() {
                 <div
                   key={message.id}
                   className={`message-row ${
-                    isOwnMessage ? "message-own" : "message-received"
+                    isOwnMessage
+                      ? "message-own"
+                      : "message-received"
                   }`}
                 >
                   <div className="message-bubble">
-                    <p>{message.content}</p>
+                    {message.image_url && (
+                      <a
+                        href={message.image_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="message-image-link"
+                      >
+                        <img
+                          src={message.image_url}
+                          alt="Shared image"
+                          className="message-image"
+                          loading="lazy"
+                        />
+                      </a>
+                    )}
+
+                    {message.content &&
+                      message.content !== "Image" && (
+                        <p>{message.content}</p>
+                      )}
 
                     <div className="message-meta">
-                      <span>{formatTime(message.created_at)}</span>
+                      <span>
+                        {formatTime(message.created_at)}
+                      </span>
 
                       {isOwnMessage && (
                         <span
                           className={`message-read-status ${
-                            message.read_at ? "message-seen" : ""
+                            message.read_at
+                              ? "message-seen"
+                              : ""
                           }`}
                         >
                           <CheckCheck size={14} />
@@ -367,7 +467,42 @@ function Conversation() {
         </div>
       </main>
 
-      <form className="conversation-composer" onSubmit={handleSend}>
+      <form
+        className="conversation-composer"
+        onSubmit={handleSend}
+      >
+        {imagePreview && (
+          <div className="conversation-image-preview">
+            <img
+              src={imagePreview}
+              alt="Selected image preview"
+            />
+
+            <button
+              type="button"
+              onClick={removeSelectedImage}
+              aria-label="Remove selected image"
+            >
+              <X size={17} />
+            </button>
+          </div>
+        )}
+
+        <label
+          className="conversation-image-button"
+          title="Attach image"
+        >
+          <ImagePlus size={21} />
+
+          <input
+            ref={imageInputRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            onChange={handleImageSelect}
+            hidden
+          />
+        </label>
+
         <div className="conversation-input-wrapper">
           <textarea
             value={content}
@@ -386,11 +521,16 @@ function Conversation() {
         <button
           type="submit"
           className="conversation-send"
-          disabled={!content.trim() || sending}
+          disabled={
+            (!content.trim() && !selectedImage) || sending
+          }
           aria-label="Send message"
         >
           {sending ? (
-            <LoaderCircle size={20} className="conversation-spinner" />
+            <LoaderCircle
+              size={20}
+              className="conversation-spinner"
+            />
           ) : (
             <Send size={19} />
           )}

@@ -16,10 +16,15 @@ from app.database.session import engine
 from app.models import LifestyleProfile, Notification, User  # noqa: F401
 from app.api.favorites import router as favorites_router
 from app.models import UserFavorite  # noqa: F401
+from app.database.migrations import (
+    migrate_profile_photo_columns,
+    migrate_message_image_column,
+)
 
 # Create database tables
 Base.metadata.create_all(bind=engine)
 migrate_profile_photo_columns()
+migrate_message_image_column()
 
 app = FastAPI(
     title="NIVORA API",

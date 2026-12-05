@@ -1,6 +1,13 @@
 from datetime import UTC, datetime
-
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import (
+    APIRouter,
+    Depends,
+    HTTPException,
+    status,
+    File,
+    UploadFile,
+    Form,
+)
 from sqlalchemy import and_, desc, func, or_
 from sqlalchemy.orm import Session
 
@@ -15,6 +22,7 @@ from app.schemas.message import (
 )
 from app.services.notification import create_notification
 from app.services.safety import is_blocked
+from app.services.chat_image import upload_chat_image
 
 router = APIRouter(prefix="/api/messages", tags=["Messages"])
 
@@ -48,6 +56,77 @@ def verify_accepted_connection(
             detail="Messaging is allowed only between accepted connections.",
         )
 
+@router.post(
+    "/chat/{user_id}/image",
+    response_model=MessageResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def send_image_message(
+    user_id: int,
+    file: UploadFile = File(...),
+    caption: str = Form(""),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    if user_id == current_user.id:
+        raise HTTPException(
+            status_code=400,
+            detail="You cannot message yourself.",
+        )
+
+    if is_blocked(db, current_user.id, user_id):
+        raise HTTPException(
+            status_code=403,
+            detail="Messaging is unavailable with this user.",
+        )
+
+    recipient = db.query(User).filter(
+        User.id == user_id
+    ).first()
+
+    if not recipient or not recipient.is_active:
+        raise HTTPException(
+            status_code=404,
+            detail="User not found.",
+        )
+
+    verify_accepted_connection(
+        db,
+        current_user.id,
+        user_id,
+    )
+
+    if len(caption) > 2000:
+        raise HTTPException(
+            status_code=400,
+            detail="Caption cannot exceed 2000 characters.",
+        )
+
+    image_url = await upload_chat_image(file)
+
+    message = Message(
+        sender_id=current_user.id,
+        recipient_id=user_id,
+        content=caption.strip() or "Image",
+        image_url=image_url,
+    )
+
+    db.add(message)
+
+    create_notification(
+        db=db,
+        user_id=user_id,
+        actor_id=current_user.id,
+        notification_type="new_message",
+        title="New Image",
+        message=f"{current_user.full_name} shared an image with you.",
+        link=f"/messages/{current_user.id}",
+    )
+
+    db.commit()
+    db.refresh(message)
+
+    return message
 
 @router.post(
     "/chat/{user_id}",
@@ -181,7 +260,12 @@ def get_conversations(
                 user_id=user_id,
                 full_name=other_user.full_name,
                 profile_photo_url=other_user.profile_photo_url,
-                last_message=last_message.content if last_message else None,
+                last_message=(
+                    "📷 Image"
+                    if last_message and last_message.image_url
+                    and last_message.content == "Image"
+                    else last_message.content if last_message else None
+                ),
                 last_message_at=last_message.created_at if last_message else None,
                 unread_count=unread_count or 0,
                 is_online=calculate_presence(other_user.last_seen_at),
