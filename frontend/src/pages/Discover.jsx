@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { apiRequest } from "../services/api";
 import "./Discover.css";
@@ -21,9 +21,52 @@ const initialFilters = {
   sleep: "",
   food: "",
   cleanliness: "",
+  noise: "",
+  workSchedule: "",
+  social: "",
+  guests: "",
+  pets: "",
   budgetMin: "",
   budgetMax: "",
+  minCompatibility: "",
   sort: "high",
+};
+
+const filterOptions = {
+  food: [
+    ["vegetarian", "Vegetarian"],
+    ["non_vegetarian", "Non-vegetarian"],
+    ["vegan", "Vegan"],
+    ["eggetarian", "Eggetarian"],
+    ["no_preference", "No preference"],
+  ],
+  cleanliness: [
+    ["very_clean", "Very clean"],
+    ["moderate", "Moderate"],
+    ["relaxed", "Relaxed"],
+  ],
+  noise: [
+    ["low", "Low"],
+    ["medium", "Medium"],
+    ["high", "High"],
+  ],
+  workSchedule: [
+    ["day_shift", "Day shift"],
+    ["night_shift", "Night shift"],
+    ["flexible", "Flexible"],
+    ["remote", "Remote"],
+    ["not_applicable", "Not applicable"],
+  ],
+  social: [
+    ["introvert", "Introvert"],
+    ["balanced", "Balanced"],
+    ["extrovert", "Extrovert"],
+  ],
+  guests: [
+    ["rarely", "Rarely"],
+    ["sometimes", "Sometimes"],
+    ["frequently", "Frequently"],
+  ],
 };
 
 function Discover() {
@@ -43,13 +86,46 @@ function Discover() {
   const [favoriteBusyId, setFavoriteBusyId] = useState(null);
   const [favoriteMessages, setFavoriteMessages] = useState({});
 
-  const fetchMatches = async (selectedCity = "") => {
+  const fetchMatches = useCallback(async (selectedCity, selectedFilters) => {
     setLoading(true);
     setError("");
 
     try {
-      const endpoint = selectedCity.trim()
-        ? `/api/matching/?city=${encodeURIComponent(selectedCity.trim())}`
+      const params = new URLSearchParams();
+
+      if (selectedCity.trim()) {
+        params.set("city", selectedCity.trim());
+      }
+
+      const queryMapping = {
+        sleep: "sleep_time",
+        food: "food_preference",
+        cleanliness: "cleanliness_level",
+        noise: "noise_tolerance",
+        workSchedule: "work_schedule",
+        social: "social_level",
+        guests: "guest_frequency",
+        budgetMin: "budget_min",
+        budgetMax: "budget_max",
+        minCompatibility: "min_compatibility",
+        sort: "sort",
+      };
+
+      Object.entries(queryMapping).forEach(([filterKey, queryKey]) => {
+        const value = selectedFilters[filterKey];
+
+        if (value !== "") {
+          params.set(queryKey, value);
+        }
+      });
+
+      if (selectedFilters.pets !== "") {
+        params.set("pets_allowed", selectedFilters.pets);
+      }
+
+      const queryString = params.toString();
+      const endpoint = queryString
+        ? `/api/matching/?${queryString}`
         : "/api/matching/";
 
       const data = await apiRequest(endpoint);
@@ -63,7 +139,7 @@ function Discover() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   const fetchConnectionStatuses = async () => {
     try {
@@ -84,10 +160,7 @@ function Discover() {
       const addStatus = (userId, status) => {
         const existing = statuses[userId];
 
-        if (
-          !existing ||
-          priority[status] > priority[existing]
-        ) {
+        if (!existing || priority[status] > priority[existing]) {
           statuses[userId] = status;
         }
       };
@@ -122,18 +195,20 @@ function Discover() {
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      fetchMatches();
-      fetchConnectionStatuses();
-      fetchFavorites();
-    }, 0);
+      fetchMatches(searchCity, filters);
+    }, 300);
 
     return () => window.clearTimeout(timer);
+  }, [searchCity, filters, fetchMatches]);
+
+  useEffect(() => {
+    fetchConnectionStatuses();
+    fetchFavorites();
   }, []);
 
   const handleSearch = (event) => {
     event.preventDefault();
     setSearchCity(city.trim());
-    fetchMatches(city);
   };
 
   const handleConnect = async (userId) => {
@@ -229,77 +304,29 @@ function Discover() {
     setFilters(initialFilters);
   };
 
-  const getOptions = (field) => {
-    return [
-      ...new Set(
-        matches
-          .map((match) => match[field])
-          .filter((value) => value != null && String(value).trim() !== "")
-          .map(String)
-      ),
-    ].sort((a, b) => a.localeCompare(b));
-  };
+  const activeFilterCount = Object.entries(filters).filter(
+    ([key, value]) => key !== "sort" && value !== ""
+  ).length;
 
-  const filteredMatches = useMemo(() => {
-    let result = [...matches];
+  const renderSelect = (id, label, filterKey, options, placeholder) => (
+    <div className="filter-field">
+      <label htmlFor={id}>{label}</label>
+      <select
+        id={id}
+        value={filters[filterKey]}
+        onChange={(event) => updateFilter(filterKey, event.target.value)}
+      >
+        <option value="">{placeholder}</option>
+        {options.map(([value, text]) => (
+          <option key={value} value={value}>
+            {text}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
 
-    if (filters.sleep) {
-      result = result.filter(
-        (match) => match.sleep_time === filters.sleep
-      );
-    }
-
-    if (filters.food) {
-      result = result.filter(
-        (match) => match.food_preference === filters.food
-      );
-    }
-
-    if (filters.cleanliness) {
-      result = result.filter(
-        (match) => match.cleanliness_level === filters.cleanliness
-      );
-    }
-
-    const minimumBudget =
-      filters.budgetMin !== "" ? Number(filters.budgetMin) : null;
-
-    const maximumBudget =
-      filters.budgetMax !== "" ? Number(filters.budgetMax) : null;
-
-    if (minimumBudget !== null || maximumBudget !== null) {
-      result = result.filter((match) => {
-        if (match.budget_min == null || match.budget_max == null) {
-          return false;
-        }
-
-        const overlapsMinimum =
-          minimumBudget === null || match.budget_max >= minimumBudget;
-
-        const overlapsMaximum =
-          maximumBudget === null || match.budget_min <= maximumBudget;
-
-        return overlapsMinimum && overlapsMaximum;
-      });
-    }
-
-    result.sort((a, b) => {
-      const difference =
-        a.compatibility_score - b.compatibility_score;
-
-      return filters.sort === "low" ? difference : -difference;
-    });
-
-    return result;
-  }, [matches, filters]);
-
-  const activeFilterCount = [
-    filters.sleep,
-    filters.food,
-    filters.cleanliness,
-    filters.budgetMin,
-    filters.budgetMax,
-  ].filter((value) => value !== "").length;
+  const filteredMatches = useMemo(() => matches, [matches]);
 
   const renderConnectionButton = (userId) => {
     const status = connectionStatuses[userId];
@@ -401,80 +428,79 @@ function Discover() {
               disabled={activeFilterCount === 0 && filters.sort === "high"}
             >
               Clear filters
-              {activeFilterCount > 0 && (
-                <span>{activeFilterCount}</span>
-              )}
+              {activeFilterCount > 0 && <span>{activeFilterCount}</span>}
             </button>
           </div>
 
           <div className="filters-grid">
             <div className="filter-field">
               <label htmlFor="sleep-filter">Sleep schedule</label>
-              <select
+              <input
                 id="sleep-filter"
+                type="time"
                 value={filters.sleep}
-                onChange={(event) =>
-                  updateFilter("sleep", event.target.value)
-                }
-              >
-                <option value="">Any schedule</option>
-                {getOptions("sleep_time").map((option) => (
-                  <option key={option} value={option}>
-                    {option}
-                  </option>
-                ))}
-              </select>
+                onChange={(event) => updateFilter("sleep", event.target.value)}
+              />
             </div>
 
-            <div className="filter-field">
-              <label htmlFor="food-filter">Food preference</label>
-              <select
-                id="food-filter"
-                value={filters.food}
-                onChange={(event) =>
-                  updateFilter("food", event.target.value)
-                }
-              >
-                <option value="">Any preference</option>
-                {getOptions("food_preference").map((option) => (
-                  <option key={option} value={option}>
-                    {option}
-                  </option>
-                ))}
-              </select>
-            </div>
+            {renderSelect(
+              "food-filter",
+              "Food preference",
+              "food",
+              filterOptions.food,
+              "Any preference"
+            )}
 
-            <div className="filter-field">
-              <label htmlFor="cleanliness-filter">Cleanliness</label>
-              <select
-                id="cleanliness-filter"
-                value={filters.cleanliness}
-                onChange={(event) =>
-                  updateFilter("cleanliness", event.target.value)
-                }
-              >
-                <option value="">Any level</option>
-                {getOptions("cleanliness_level").map((option) => (
-                  <option key={option} value={option}>
-                    {option}
-                  </option>
-                ))}
-              </select>
-            </div>
+            {renderSelect(
+              "cleanliness-filter",
+              "Cleanliness",
+              "cleanliness",
+              filterOptions.cleanliness,
+              "Any level"
+            )}
 
-            <div className="filter-field">
-              <label htmlFor="sort-filter">Sort by compatibility</label>
-              <select
-                id="sort-filter"
-                value={filters.sort}
-                onChange={(event) =>
-                  updateFilter("sort", event.target.value)
-                }
-              >
-                <option value="high">Highest match first</option>
-                <option value="low">Lowest match first</option>
-              </select>
-            </div>
+            {renderSelect(
+              "noise-filter",
+              "Noise tolerance",
+              "noise",
+              filterOptions.noise,
+              "Any level"
+            )}
+
+            {renderSelect(
+              "work-filter",
+              "Work schedule",
+              "workSchedule",
+              filterOptions.workSchedule,
+              "Any schedule"
+            )}
+
+            {renderSelect(
+              "social-filter",
+              "Social lifestyle",
+              "social",
+              filterOptions.social,
+              "Any lifestyle"
+            )}
+
+            {renderSelect(
+              "guests-filter",
+              "Guest frequency",
+              "guests",
+              filterOptions.guests,
+              "Any frequency"
+            )}
+
+            {renderSelect(
+              "pets-filter",
+              "Pets allowed",
+              "pets",
+              [
+                ["true", "Pets allowed"],
+                ["false", "Pets not allowed"],
+              ],
+              "No preference"
+            )}
 
             <div className="filter-field">
               <label htmlFor="budget-min">Minimum monthly budget (₹)</label>
@@ -503,6 +529,35 @@ function Discover() {
                 }
               />
             </div>
+
+            <div className="filter-field">
+              <label htmlFor="compatibility-filter">
+                Minimum compatibility (%)
+              </label>
+              <input
+                id="compatibility-filter"
+                type="number"
+                min="0"
+                max="100"
+                placeholder="e.g. 70"
+                value={filters.minCompatibility}
+                onChange={(event) =>
+                  updateFilter("minCompatibility", event.target.value)
+                }
+              />
+            </div>
+
+            <div className="filter-field">
+              <label htmlFor="sort-filter">Sort by compatibility</label>
+              <select
+                id="sort-filter"
+                value={filters.sort}
+                onChange={(event) => updateFilter("sort", event.target.value)}
+              >
+                <option value="high">Highest match first</option>
+                <option value="low">Lowest match first</option>
+              </select>
+            </div>
           </div>
         </section>
 
@@ -518,16 +573,14 @@ function Discover() {
                     } Found`}
               </h2>
 
-              {!loading && matches.length !== filteredMatches.length && (
+              {!loading && (
                 <p className="filter-result-count">
                   Showing {filteredMatches.length} of {totalMatches} matches
                 </p>
               )}
             </div>
 
-            {searchCity && (
-              <span className="city-tag">{searchCity}</span>
-            )}
+            {searchCity && <span className="city-tag">{searchCity}</span>}
           </div>
 
           {loading && (
@@ -539,10 +592,10 @@ function Discover() {
 
           {!loading && error && (
             <div className="discover-empty">
-              <h3>Let's set up your lifestyle first.</h3>
+              <h3>Unable to load roommate matches.</h3>
               <p>{error}</p>
               <Link to="/profile" className="discover-action">
-                Complete My Profile
+                View My Profile
               </Link>
             </div>
           )}
@@ -552,44 +605,24 @@ function Discover() {
               <div className="empty-icon">⌂</div>
               <h3>No matches found yet.</h3>
               <p>
-                We couldn't find compatible roommates in this search.
-                Try another city or check back as more people join NIVORA.
+                We couldn't find roommates matching this search. Try changing
+                your city or adjusting your filters.
               </p>
 
-              {searchCity && (
+              {(searchCity || activeFilterCount > 0) && (
                 <button
                   className="discover-action"
                   onClick={() => {
                     setCity("");
                     setSearchCity("");
-                    fetchMatches();
+                    clearFilters();
                   }}
                 >
-                  Show My City's Matches
+                  Clear search and filters
                 </button>
               )}
             </div>
           )}
-
-          {!loading &&
-            !error &&
-            matches.length > 0 &&
-            filteredMatches.length === 0 && (
-              <div className="discover-empty">
-                <div className="empty-icon">⌕</div>
-                <h3>No roommates match these filters.</h3>
-                <p>
-                  Try adjusting your preferences to discover more potential
-                  roommates.
-                </p>
-                <button
-                  className="discover-action"
-                  onClick={clearFilters}
-                >
-                  Clear all filters
-                </button>
-              </div>
-            )}
 
           {!loading && !error && filteredMatches.length > 0 && (
             <div className="roommate-grid">
@@ -661,7 +694,6 @@ function Discover() {
 
                   <details className="compatibility-breakdown">
                     <summary>View compatibility breakdown</summary>
-
                     <div className="breakdown-content">
                       <CompatibilityBreakdown
                         score={match.compatibility_score}
@@ -712,8 +744,8 @@ function Discover() {
                       {favoriteBusyId === match.user_id
                         ? "Saving..."
                         : favoriteIds.includes(Number(match.user_id))
-                          ? "? Saved"
-                          : "? Save Roommate"}
+                          ? "♥ Saved"
+                          : "♡ Save Roommate"}
                     </button>
 
                     {favoriteMessages[match.user_id] && (
