@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { apiRequest } from "../services/api";
 import "./RoommateDetails.css";
@@ -55,13 +55,20 @@ function formatValue(value) {
 
 function RoommateDetails() {
   const { userId } = useParams();
+  const navigate = useNavigate();
 
   const [roommate, setRoommate] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+
+  // Connection states
   const [sending, setSending] = useState(false);
   const [requestMessage, setRequestMessage] = useState("");
-  const navigate = useNavigate();
+  const [connectionStatus, setConnectionStatus] = useState(null);
+  const [loadingConnectionStatus, setLoadingConnectionStatus] =
+    useState(true);
+
+  // Safety states
   const [blocking, setBlocking] = useState(false);
   const [blockMessage, setBlockMessage] = useState("");
   const [showReportForm, setShowReportForm] = useState(false);
@@ -69,25 +76,89 @@ function RoommateDetails() {
   const [reportDescription, setReportDescription] = useState("");
   const [reporting, setReporting] = useState(false);
   const [reportMessage, setReportMessage] = useState("");
-  
-  useEffect(() => {
-    const fetchDetails = async () => {
-      try {
-        setLoading(true);
-        setError("");
 
-        const data = await apiRequest(`/api/matching/${userId}`);
-        setRoommate(data);
-      } catch (err) {
-        setError(err.message || "Unable to load roommate details.");
-      } finally {
-        setLoading(false);
+  // Fetch connection status
+  const fetchConnectionStatus = useCallback(async () => {
+    setLoadingConnectionStatus(true);
+
+    try {
+      const [sent, received] = await Promise.all([
+        apiRequest("/api/connections/sent"),
+        apiRequest("/api/connections/received"),
+      ]);
+
+      const targetId = Number(userId);
+
+      const outgoing = sent.find(
+        (request) => Number(request.user.id) === targetId
+      );
+
+      const incoming = received.find(
+        (request) => Number(request.user.id) === targetId
+      );
+
+      if (
+        outgoing?.status === "accepted" ||
+        incoming?.status === "accepted"
+      ) {
+        setConnectionStatus("accepted");
+      } else if (outgoing?.status === "pending") {
+        setConnectionStatus("pending");
+      } else if (incoming?.status === "pending") {
+        setConnectionStatus("incoming");
+      } else if (
+        outgoing?.status === "rejected" ||
+        incoming?.status === "rejected"
+      ) {
+        setConnectionStatus("rejected");
+      } else {
+        setConnectionStatus(null);
       }
-    };
-
-    fetchDetails();
+    } catch (err) {
+      console.error("Unable to load connection status:", err);
+    } finally {
+      setLoadingConnectionStatus(false);
+    }
   }, [userId]);
 
+  // Fetch roommate profile and connection status
+  useEffect(() => {
+    let isMounted = true;
+
+    const loadData = async () => {
+      const fetchDetails = async () => {
+        try {
+          setLoading(true);
+          const data = await apiRequest(`/api/matching/${userId}`);
+
+          if (isMounted) {
+            setRoommate(data);
+          }
+        }catch (error) {
+          if (isMounted) {
+            setError(error.message);
+          }
+        } finally {
+          if (isMounted) {
+            setLoading(false);
+          }
+        }
+      };
+
+      await Promise.all([
+        fetchDetails(),
+        fetchConnectionStatus(),
+      ]);
+    };
+
+    loadData();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [userId, fetchConnectionStatus]);
+
+  // Send connection request
   const handleConnectionRequest = async () => {
     setSending(true);
     setRequestMessage("");
@@ -100,14 +171,17 @@ function RoommateDetails() {
         }),
       });
 
+      setConnectionStatus("pending");
       setRequestMessage("Connection request sent successfully!");
     } catch (err) {
       setRequestMessage(err.message || "Unable to send request.");
+      await fetchConnectionStatus();
     } finally {
       setSending(false);
     }
   };
 
+  // Block user
   const handleBlockUser = async () => {
     const confirmed = window.confirm(
       `Are you sure you want to block ${roommate.full_name}? They won't be able to find your profile, connect with you, or message you.`
@@ -134,7 +208,8 @@ function RoommateDetails() {
       setBlocking(false);
     }
   };
- 
+
+  // Loading state
   if (loading) {
     return (
       <div className="roommate-details-page">
@@ -146,12 +221,14 @@ function RoommateDetails() {
     );
   }
 
+  // Error state
   if (error || !roommate) {
     return (
       <div className="roommate-details-page">
         <div className="details-state">
           <h2>Profile unavailable</h2>
           <p>{error || "This roommate profile could not be found."}</p>
+
           <Link to="/discover" className="details-back-button">
             Back to Discover
           </Link>
@@ -160,6 +237,7 @@ function RoommateDetails() {
     );
   }
 
+  // Report user
   const handleReportUser = async (event) => {
     event.preventDefault();
 
@@ -180,7 +258,10 @@ function RoommateDetails() {
         }),
       });
 
-      setReportMessage("Report submitted successfully. Thank you for helping keep NIVORA safe.");
+      setReportMessage(
+        "Report submitted successfully. Thank you for helping keep NIVORA safe."
+      );
+
       setReportReason("");
       setReportDescription("");
       setShowReportForm(false);
@@ -218,6 +299,7 @@ function RoommateDetails() {
       <main className="details-container">
         <p className="discover-eyebrow">ROOMMATE PROFILE</p>
 
+        {/* Profile information */}
         <section className="details-profile-card">
           <div className="details-profile-top">
             <div className="details-avatar">
@@ -268,6 +350,8 @@ function RoommateDetails() {
                 : "Not specified"}
             </strong>
           </div>
+
+          {/* Safety actions */}
           <div className="details-safety-actions">
             <button
               type="button"
@@ -277,6 +361,7 @@ function RoommateDetails() {
             >
               {blocking ? "Blocking..." : "Block User"}
             </button>
+
             <button
               type="button"
               className="details-report-button"
@@ -289,10 +374,16 @@ function RoommateDetails() {
             </button>
 
             {showReportForm && (
-              <form className="details-report-form" onSubmit={handleReportUser}>
+              <form
+                className="details-report-form"
+                onSubmit={handleReportUser}
+              >
                 <h3>Report this profile</h3>
 
-                <label htmlFor="report-reason">Reason for reporting</label>
+                <label htmlFor="report-reason">
+                  Reason for reporting
+                </label>
+
                 <select
                   id="report-reason"
                   value={reportReason}
@@ -300,7 +391,9 @@ function RoommateDetails() {
                   required
                 >
                   <option value="">Select a reason</option>
-                  <option value="inappropriate_behavior">Inappropriate Behavior</option>
+                  <option value="inappropriate_behavior">
+                    Inappropriate Behavior
+                  </option>
                   <option value="fake_profile">Fake Profile</option>
                   <option value="harassment">Harassment</option>
                   <option value="spam">Spam</option>
@@ -311,10 +404,13 @@ function RoommateDetails() {
                 <label htmlFor="report-description">
                   Additional details (optional)
                 </label>
+
                 <textarea
                   id="report-description"
                   value={reportDescription}
-                  onChange={(event) => setReportDescription(event.target.value)}
+                  onChange={(event) =>
+                    setReportDescription(event.target.value)
+                  }
                   placeholder="Tell us more about the issue..."
                   rows={4}
                   maxLength={1000}
@@ -336,6 +432,7 @@ function RoommateDetails() {
           </div>
         </section>
 
+        {/* Lifestyle information */}
         <section className="details-section">
           <div className="details-section-heading">
             <p className="discover-eyebrow">EVERYDAY HABITS</p>
@@ -352,6 +449,7 @@ function RoommateDetails() {
           </div>
         </section>
 
+        {/* Compatibility breakdown */}
         <section className="details-section">
           <div className="details-section-heading">
             <p className="discover-eyebrow">YOUR COMPATIBILITY</p>
@@ -369,6 +467,7 @@ function RoommateDetails() {
             {roommate.matched_factors?.length > 0 && (
               <div>
                 <h3>Things in common</h3>
+
                 <div className="factor-tags">
                   {roommate.matched_factors.map((factor) => (
                     <span className="match-tag" key={factor}>
@@ -382,6 +481,7 @@ function RoommateDetails() {
             {roommate.conflict_factors?.length > 0 && (
               <div>
                 <h3>Potential differences</h3>
+
                 <div className="factor-tags">
                   {roommate.conflict_factors.map((factor) => (
                     <span className="conflict-tag" key={factor}>
@@ -394,24 +494,50 @@ function RoommateDetails() {
           </div>
         </section>
 
+        {/* Quick Connect */}
         <section className="details-connect-card">
           <h2>Think you could be great roommates?</h2>
+
           <p>
             Send a connection request and take the first step towards
             finding your rhythm.
           </p>
 
-          <button
-            type="button"
-            onClick={handleConnectionRequest}
-            disabled={sending || requestMessage.includes("successfully")}
-          >
-            {sending
-              ? "Sending..."
-              : requestMessage.includes("successfully")
-                ? "Request Sent"
-                : "Send Connection Request"}
-          </button>
+          {loadingConnectionStatus ? (
+            <button type="button" disabled>
+              Checking connection...
+            </button>
+          ) : connectionStatus === "accepted" ? (
+            <button
+              type="button"
+              onClick={() => navigate(`/messages/${userId}`)}
+            >
+              Message Roommate
+            </button>
+          ) : connectionStatus === "pending" ? (
+            <button type="button" disabled>
+              ◷ Request Pending
+            </button>
+          ) : connectionStatus === "incoming" ? (
+            <button
+              type="button"
+              onClick={() => navigate("/connections")}
+            >
+              Respond to Connection Request
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={handleConnectionRequest}
+              disabled={sending}
+            >
+              {sending
+                ? "Sending..."
+                : connectionStatus === "rejected"
+                  ? "↻ Connect Again"
+                  : "+ Quick Connect"}
+            </button>
+          )}
 
           {requestMessage && (
             <p className="connection-feedback">{requestMessage}</p>
