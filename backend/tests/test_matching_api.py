@@ -342,3 +342,295 @@ def test_roommate_details_requires_current_user_profile(client):
     assert response.json()["detail"] == (
         "Please create your lifestyle profile first."
     )
+
+def test_matching_filters_by_budget_overlap(client):
+    headers = create_user(client, "budget_user@test.com", "Budget User")
+    create_lifestyle_profile(client, headers)
+
+    candidate1 = create_user(client, "budget1@test.com", "Overlapping Budget")
+    create_lifestyle_profile(
+        client, candidate1,
+        budget_min=8000,
+        budget_max=12000,
+    )
+
+    candidate2 = create_user(client, "budget2@test.com", "Non Overlapping Budget")
+    create_lifestyle_profile(
+        client, candidate2,
+        budget_min=15000,
+        budget_max=20000,
+    )
+
+    response = client.get(
+        "/api/matching/?budget_min=9000&budget_max=11000",
+        headers=headers,
+    )
+
+    assert response.status_code == 200
+    names = [m["full_name"] for m in response.json()["matches"]]
+    assert "Overlapping Budget" in names
+    assert "Non Overlapping Budget" not in names
+
+
+def test_matching_filters_by_sleep_time(client):
+    headers = create_user(client, "sleep_user@test.com", "Sleep User")
+    create_lifestyle_profile(client, headers)
+
+    candidate = create_user(client, "sleep1@test.com", "Night Sleeper")
+    create_lifestyle_profile(client, candidate, sleep_time="02:00")
+
+    response = client.get(
+        "/api/matching/?sleep_time=02:00",
+        headers=headers,
+    )
+
+    assert response.status_code == 200
+    names = [m["full_name"] for m in response.json()["matches"]]
+    assert "Night Sleeper" in names
+
+
+def test_matching_filters_by_food_preference(client):
+    headers = create_user(client, "food_user@test.com", "Food User")
+    create_lifestyle_profile(client, headers)
+
+    candidate = create_user(client, "food1@test.com", "Vegan User")
+    create_lifestyle_profile(
+        client, candidate,
+        food_preference="vegan",
+    )
+
+    response = client.get(
+        "/api/matching/?food_preference=vegan",
+        headers=headers,
+    )
+
+    assert response.status_code == 200
+    names = [m["full_name"] for m in response.json()["matches"]]
+    assert "Vegan User" in names
+
+
+def test_matching_filters_by_cleanliness(client):
+    headers = create_user(client, "clean_user@test.com", "Clean User")
+    create_lifestyle_profile(client, headers)
+
+    candidate = create_user(client, "clean1@test.com", "Very Clean User")
+    create_lifestyle_profile(
+        client, candidate,
+        cleanliness_level="very_clean",
+    )
+
+    response = client.get(
+        "/api/matching/?cleanliness_level=very_clean",
+        headers=headers,
+    )
+
+    assert response.status_code == 200
+    names = [m["full_name"] for m in response.json()["matches"]]
+    assert "Very Clean User" in names
+
+
+def test_matching_filters_by_noise_tolerance(client):
+    headers = create_user(client, "noise_user@test.com", "Noise User")
+    create_lifestyle_profile(client, headers)
+
+    candidate = create_user(client, "noise1@test.com", "Low Noise User")
+    create_lifestyle_profile(
+        client, candidate,
+        noise_tolerance="low",
+    )
+
+    response = client.get(
+        "/api/matching/?noise_tolerance=low",
+        headers=headers,
+    )
+
+    assert response.status_code == 200
+    names = [m["full_name"] for m in response.json()["matches"]]
+    assert "Low Noise User" in names
+
+
+def test_matching_filters_by_work_schedule(client):
+    headers = create_user(client, "work_user@test.com", "Work User")
+    create_lifestyle_profile(client, headers)
+
+    candidate = create_user(client, "work1@test.com", "Remote Worker")
+    create_lifestyle_profile(
+        client, candidate,
+        work_schedule="remote",
+    )
+
+    response = client.get(
+        "/api/matching/?work_schedule=remote",
+        headers=headers,
+    )
+
+    assert response.status_code == 200
+    names = [m["full_name"] for m in response.json()["matches"]]
+    assert "Remote Worker" in names
+
+
+def test_matching_filters_by_social_level(client):
+    headers = create_user(client, "social_user@test.com", "Social User")
+    create_lifestyle_profile(client, headers)
+
+    candidate = create_user(client, "social1@test.com", "Introvert User")
+    create_lifestyle_profile(
+        client, candidate,
+        social_level="introvert",
+    )
+
+    response = client.get(
+        "/api/matching/?social_level=introvert",
+        headers=headers,
+    )
+
+    assert response.status_code == 200
+    names = [m["full_name"] for m in response.json()["matches"]]
+    assert "Introvert User" in names
+
+
+def test_matching_filters_by_guest_frequency(client):
+    headers = create_user(client, "guest_user@test.com", "Guest User")
+    create_lifestyle_profile(client, headers)
+
+    candidate = create_user(client, "guest1@test.com", "Frequent Guests")
+    create_lifestyle_profile(
+        client, candidate,
+        guest_frequency="frequently",
+    )
+
+    response = client.get(
+        "/api/matching/?guest_frequency=frequently",
+        headers=headers,
+    )
+
+    assert response.status_code == 200
+    names = [m["full_name"] for m in response.json()["matches"]]
+    assert "Frequent Guests" in names
+
+
+def test_matching_filters_pets_allowed_false(client):
+    headers = create_user(client, "pets_user@test.com", "Pets User")
+    create_lifestyle_profile(client, headers)
+
+    candidate = create_user(client, "pets1@test.com", "No Pets User")
+    create_lifestyle_profile(
+        client, candidate,
+        pets_allowed=False,
+    )
+
+    response = client.get(
+        "/api/matching/?pets_allowed=false",
+        headers=headers,
+    )
+
+    assert response.status_code == 200
+    names = [m["full_name"] for m in response.json()["matches"]]
+    assert "No Pets User" in names
+
+
+def test_matching_filters_pets_allowed_true(client):
+    headers = create_user(client, "pets2_user@test.com", "Pets User")
+    create_lifestyle_profile(client, headers)
+
+    candidate = create_user(client, "pets2@test.com", "Pets Friendly User")
+    create_lifestyle_profile(
+        client, candidate,
+        pets_allowed=True,
+    )
+
+    response = client.get(
+        "/api/matching/?pets_allowed=true",
+        headers=headers,
+    )
+
+    assert response.status_code == 200
+    names = [m["full_name"] for m in response.json()["matches"]]
+    assert "Pets Friendly User" in names
+
+
+def test_matching_filters_by_minimum_compatibility(client):
+    headers = create_user(client, "score_user@test.com", "Score User")
+    create_lifestyle_profile(client, headers)
+
+    candidate = create_user(client, "score1@test.com", "Different User")
+    create_lifestyle_profile(
+        client, candidate,
+        sleep_time="04:00",
+        wake_time="12:00",
+        cleanliness_level="relaxed",
+        food_preference="vegan",
+        noise_tolerance="high",
+        social_level="extrovert",
+        guest_frequency="frequently",
+        pets_allowed=False,
+    )
+
+    response = client.get(
+        "/api/matching/?min_compatibility=90",
+        headers=headers,
+    )
+
+    assert response.status_code == 200
+
+    for match in response.json()["matches"]:
+        assert match["compatibility_score"] >= 90
+
+
+def test_matching_sorts_by_lowest_compatibility(client):
+    headers = create_user(client, "sortlow_user@test.com", "Sort User")
+    create_lifestyle_profile(client, headers)
+
+    candidate1 = create_user(client, "sortlow1@test.com", "Compatible User")
+    create_lifestyle_profile(client, candidate1)
+
+    candidate2 = create_user(client, "sortlow2@test.com", "Different User")
+    create_lifestyle_profile(
+        client, candidate2,
+        sleep_time="04:00",
+        wake_time="12:00",
+        cleanliness_level="relaxed",
+        food_preference="vegan",
+        noise_tolerance="high",
+        social_level="extrovert",
+        guest_frequency="frequently",
+        pets_allowed=False,
+    )
+
+    response = client.get(
+        "/api/matching/?sort=low",
+        headers=headers,
+    )
+
+    assert response.status_code == 200
+
+    scores = [
+        match["compatibility_score"]
+        for match in response.json()["matches"]
+    ]
+
+    assert scores == sorted(scores)
+
+
+def test_matching_rejects_invalid_budget_range(client):
+    headers = create_user(client, "invalid_budget@test.com", "Invalid Budget")
+    create_lifestyle_profile(client, headers)
+
+    response = client.get(
+        "/api/matching/?budget_min=15000&budget_max=5000",
+        headers=headers,
+    )
+
+    assert response.status_code == 422
+
+
+def test_matching_rejects_invalid_food_preference(client):
+    headers = create_user(client, "invalid_food@test.com", "Invalid Food")
+    create_lifestyle_profile(client, headers)
+
+    response = client.get(
+        "/api/matching/?food_preference=invalid_value",
+        headers=headers,
+    )
+
+    assert response.status_code == 422

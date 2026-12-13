@@ -14,6 +14,7 @@ from app.schemas.matching import (
 )
 from app.services.matching import calculate_compatibility
 from app.services.safety import is_blocked
+from typing import Literal
 
 router = APIRouter(
     prefix="/api/matching",
@@ -24,10 +25,59 @@ router = APIRouter(
 @router.get("/", response_model=MatchingResponse)
 def discover_roommates(
     city: str | None = Query(default=None, min_length=1, max_length=100),
+    budget_min: int | None = Query(default=None, ge=0),
+    budget_max: int | None = Query(default=None, ge=0),
+    sleep_time: str | None = Query(default=None),
+    food_preference: Literal[
+        "vegetarian",
+        "non_vegetarian",
+        "vegan",
+        "eggetarian",
+        "no_preference",
+    ] | None = Query(default=None),
+    cleanliness_level: Literal[
+        "very_clean",
+        "moderate",
+        "relaxed",
+    ] | None = Query(default=None),
+    noise_tolerance: Literal[
+        "low",
+        "medium",
+        "high",
+    ] | None = Query(default=None),
+    work_schedule: Literal[
+        "day_shift",
+        "night_shift",
+        "flexible",
+        "remote",
+        "not_applicable",
+    ] | None = Query(default=None),
+    social_level: Literal[
+        "introvert",
+        "balanced",
+        "extrovert",
+    ] | None = Query(default=None),
+    guest_frequency: Literal[
+        "rarely",
+        "sometimes",
+        "frequently",
+    ] | None = Query(default=None),
+    pets_allowed: bool | None = Query(default=None),
+    min_compatibility: float = Query(default=0, ge=0, le=100),
+    sort: Literal["high", "low"] = Query(default="high"),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    # Get the current user's lifestyle profile
+    if (
+        budget_min is not None
+        and budget_max is not None
+        and budget_min > budget_max
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Minimum budget cannot exceed maximum budget.",
+        )
+
     current_profile = (
         db.query(LifestyleProfile)
         .filter(LifestyleProfile.user_id == current_user.id)
@@ -40,7 +90,6 @@ def discover_roommates(
             detail="Please create your lifestyle profile first.",
         )
 
-    # Use the requested city or default to the user's profile city
     target_city = city.strip() if city else current_profile.city
 
     if target_city is not None and not target_city:
@@ -59,7 +108,6 @@ def discover_roommates(
         )
     )
 
-    # Find other active users who have completed lifestyle profiles
     query = (
         db.query(User, LifestyleProfile)
         .join(
@@ -73,10 +121,40 @@ def discover_roommates(
         )
     )
 
+    # City filter
     if target_city:
         query = query.filter(
             func.lower(LifestyleProfile.city) == target_city.lower()
         )
+
+    # Budget overlap filter
+    if budget_min is not None:
+        query = query.filter(
+            LifestyleProfile.budget_max >= budget_min
+        )
+
+    if budget_max is not None:
+        query = query.filter(
+            LifestyleProfile.budget_min <= budget_max
+        )
+
+    # Lifestyle filters
+    profile_filters = {
+        "sleep_time": sleep_time,
+        "food_preference": food_preference,
+        "cleanliness_level": cleanliness_level,
+        "noise_tolerance": noise_tolerance,
+        "work_schedule": work_schedule,
+        "social_level": social_level,
+        "guest_frequency": guest_frequency,
+        "pets_allowed": pets_allowed,
+    }
+
+    for field, value in profile_filters.items():
+        if value is not None:
+            query = query.filter(
+                getattr(LifestyleProfile, field) == value
+            )
 
     candidates = query.all()
 
@@ -88,8 +166,9 @@ def discover_roommates(
             candidate_profile,
         )
 
-        # Skip profiles without enough information to calculate a score
-        if result["compatibility_score"] is None:
+        score = result["compatibility_score"]
+
+        if score is None or score < min_compatibility:
             continue
 
         matches.append(
@@ -106,7 +185,7 @@ def discover_roommates(
                 wake_time=candidate_profile.wake_time,
                 cleanliness_level=candidate_profile.cleanliness_level,
                 food_preference=candidate_profile.food_preference,
-                compatibility_score=result["compatibility_score"],
+                compatibility_score=score,
                 category_scores=result["category_scores"],
                 matched_factors=result["matched_factors"],
                 conflict_factors=result["conflict_factors"],
@@ -115,10 +194,10 @@ def discover_roommates(
             )
         )
 
-    # Show the most compatible roommates first
+    # Compatibility sorting
     matches.sort(
         key=lambda match: match.compatibility_score,
-        reverse=True,
+        reverse=(sort == "high"),
     )
 
     return MatchingResponse(
