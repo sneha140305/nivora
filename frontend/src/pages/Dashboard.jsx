@@ -133,6 +133,15 @@ function Dashboard() {
           <button
             type="button"
             className="sidebar-link"
+            onClick={() => navigate("/favorites")}
+          >
+            <Heart size={19} />
+            Saved Roommates
+          </button>
+
+          <button
+            type="button"
+            className="sidebar-link"
             onClick={() => navigate("/messages")}
           >
             <MessageCircle size={19} />

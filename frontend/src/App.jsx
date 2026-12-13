@@ -13,6 +13,7 @@ import Messages from "./pages/Messages";
 import Conversation from "./pages/Conversation";
 import Notifications from "./pages/Notifications";
 import BlockedUsers from "./pages/BlockedUsers";
+import Favorites from "./pages/Favorites";
 
 function ProtectedRoute({ children }) {
   const { isAuthenticated, loading } = useAuth();
@@ -131,6 +132,14 @@ function AppRoutes() {
         element={
           <ProtectedRoute>
             <BlockedUsers />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/favorites"
+        element={
+          <ProtectedRoute>
+            <Favorites />
           </ProtectedRoute>
         }
       />
