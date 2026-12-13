@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { apiRequest } from "../services/api";
 import "./Discover.css";
 import "./DiscoverFilters.css";
+import CompatibilityBreakdown from "../components/CompatibilityBreakdown";
 
 const factorLabels = {
   sleep: "Sleep Schedule",
@@ -662,21 +663,12 @@ function Discover() {
                     <summary>View compatibility breakdown</summary>
 
                     <div className="breakdown-content">
-                      {Object.entries(match.category_scores || {}).map(
-                        ([factor, score]) => (
-                          <div className="breakdown-row" key={factor}>
-                            <span>
-                              {factorLabels[factor] || factor}
-                            </span>
-
-                            <strong>
-                              {score == null
-                                ? "Not available"
-                                : `${Math.round(score)}%`}
-                            </strong>
-                          </div>
-                        )
-                      )}
+                      <CompatibilityBreakdown
+                        score={match.compatibility_score}
+                        categoryScores={match.category_scores}
+                        categoryWeights={match.category_weights}
+                        compact
+                      />
                     </div>
                   </details>
 

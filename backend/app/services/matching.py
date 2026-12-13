@@ -193,6 +193,7 @@ def calculate_compatibility(profile_a, profile_b):
         return {
             "compatibility_score": None,
             "category_scores": scores,
+            "category_weights": WEIGHTS.copy(),
             "matched_factors": [],
             "conflict_factors": [],
             "message": "Insufficient information to calculate compatibility.",
@@ -221,6 +222,7 @@ def calculate_compatibility(profile_a, profile_b):
     return {
         "compatibility_score": final_score,
         "category_scores": scores,
+        "category_weights": WEIGHTS.copy(),
         "matched_factors": matched_factors,
         "conflict_factors": conflict_factors,
         "message": (

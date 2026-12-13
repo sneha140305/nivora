@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { apiRequest } from "../services/api";
 import "./RoommateDetails.css";
+import CompatibilityBreakdown from "../components/CompatibilityBreakdown";
 
 const factorLabels = {
   sleep: "Sleep Schedule",
@@ -358,28 +359,11 @@ function RoommateDetails() {
             <p>{roommate.message}</p>
           </div>
 
-          <div className="details-breakdown">
-            {Object.entries(roommate.category_scores || {}).map(
-              ([factor, score]) => (
-                <div className="details-breakdown-row" key={factor}>
-                  <span>{factorLabels[factor] || factor}</span>
-
-                  <div className="details-progress">
-                    <div
-                      className="details-progress-fill"
-                      style={{
-                        width: `${Math.max(0, Math.min(100, score ?? 0))}%`,
-                      }}
-                    />
-                  </div>
-
-                  <strong>
-                    {score == null ? "N/A" : `${Math.round(score)}%`}
-                  </strong>
-                </div>
-              )
-            )}
-          </div>
+          <CompatibilityBreakdown
+            score={roommate.compatibility_score}
+            categoryScores={roommate.category_scores}
+            categoryWeights={roommate.category_weights}
+          />
 
           <div className="details-factors">
             {roommate.matched_factors?.length > 0 && (

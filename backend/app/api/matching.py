@@ -111,6 +111,7 @@ def discover_roommates(
                 matched_factors=result["matched_factors"],
                 conflict_factors=result["conflict_factors"],
                 message=result["message"],
+                category_weights=result["category_weights"],
             )
         )
 
@@ -210,4 +211,5 @@ def get_roommate_details(
         matched_factors=compatibility["matched_factors"],
         conflict_factors=compatibility["conflict_factors"],
         message=compatibility["message"],
+        category_weights=compatibility["category_weights"],
     )

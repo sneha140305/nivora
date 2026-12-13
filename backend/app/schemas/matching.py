@@ -20,6 +20,7 @@ class RoommateMatch(BaseModel):
 
     compatibility_score: float
     category_scores: dict[str, float | None]
+    category_weights: dict[str, int]
 
     matched_factors: list[str]
     conflict_factors: list[str]

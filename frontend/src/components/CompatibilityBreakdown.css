@@ -1,0 +1,145 @@
+.compatibility-breakdown-card {
+  padding: 25px;
+  background: #ffffff;
+  border: 1px solid #edf0ec;
+  border-radius: 14px;
+  box-shadow: var(--shadow-card);
+}
+
+.breakdown-overall {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+}
+
+.breakdown-eyebrow {
+  color: #789487;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+  margin-bottom: 7px;
+}
+
+.breakdown-overall h3 {
+  color: var(--color-primary);
+  font-size: 19px;
+}
+
+.breakdown-overall-score {
+  color: var(--color-primary);
+  font-size: 32px;
+  white-space: nowrap;
+}
+
+.breakdown-description {
+  margin: 14px 0 22px;
+  color: var(--color-muted);
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.breakdown-category {
+  padding: 14px 0;
+  border-bottom: 1px solid #edf0ec;
+}
+
+.breakdown-category-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 9px;
+}
+
+.breakdown-category-heading > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.breakdown-category-heading strong {
+  color: var(--color-primary);
+  font-size: 13px;
+}
+
+.breakdown-weight {
+  color: var(--color-muted);
+  font-size: 11px;
+}
+
+.breakdown-score-value {
+  white-space: nowrap;
+}
+
+.breakdown-progress {
+  height: 9px;
+  overflow: hidden;
+  background: #edf1ed;
+  border-radius: 20px;
+}
+
+.breakdown-progress-fill {
+  height: 100%;
+  border-radius: 20px;
+  transition: width 0.3s ease;
+}
+
+.breakdown-progress-fill.score-strong {
+  background: #4b9870;
+}
+
+.breakdown-progress-fill.score-moderate {
+  background: #d6a344;
+}
+
+.breakdown-progress-fill.score-conflict {
+  background: #d77965;
+}
+
+.breakdown-status {
+  display: inline-block;
+  margin-top: 6px;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.score-strong {
+  color: #3e865d;
+}
+
+.score-moderate {
+  color: #b18432;
+}
+
+.score-conflict {
+  color: #b75d4c;
+}
+
+.score-unavailable {
+  color: #89918b;
+}
+
+.breakdown-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 20px;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+@media (max-width: 500px) {
+  .compatibility-breakdown-card {
+    padding: 18px;
+  }
+
+  .breakdown-overall-score {
+    font-size: 26px;
+  }
+
+  .breakdown-legend {
+    flex-direction: column;
+    gap: 7px;
+  }
+}
