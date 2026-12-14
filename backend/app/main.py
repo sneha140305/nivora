@@ -19,13 +19,14 @@ from app.models import UserFavorite  # noqa: F401
 from app.database.migrations import (
     migrate_profile_photo_columns,
     migrate_message_image_column,
+    migrate_user_email_verification_columns,
 )
 
 # Create database tables
 Base.metadata.create_all(bind=engine)
 migrate_profile_photo_columns()
 migrate_message_image_column()
-
+migrate_user_email_verification_columns()
 app = FastAPI(
     title="NIVORA API",
     description="Lifestyle-Based Smart Roommate Matching Platform",

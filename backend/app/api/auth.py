@@ -19,9 +19,18 @@ from app.schemas.auth import (
     UserUpdate,
 )
 from app.services.auth import authenticate_user, register_user
+from app.schemas.auth import (
+    EmailVerificationRequest,
+    ResendVerificationRequest,
+)
+from app.services.auth import (
+    authenticate_user,
+    register_user,
+    resend_verification_email,
+    verify_email_token,
+)
 
 router = APIRouter(prefix="/api/auth", tags=["Authentication"])
-
 
 @router.post(
     "/register",
@@ -35,11 +44,19 @@ def register(
     try:
         user = register_user(db, user_data)
         return user
+
     except ValueError as exc:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail=str(exc),
         ) from exc
+
+    except RuntimeError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(exc),
+        ) from exc
+
     except IntegrityError as exc:
         db.rollback()
         raise HTTPException(
@@ -158,3 +175,46 @@ def change_password(
     db.commit()
 
     return {"message": "Password changed successfully"}
+
+@router.post("/verify-email")
+def verify_email(
+    verification_data: EmailVerificationRequest,
+    db: Session = Depends(get_db),
+):
+    verified = verify_email_token(
+        db,
+        verification_data.token,
+    )
+
+    if not verified:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid or expired verification link",
+        )
+
+    return {
+        "message": "Email verified successfully. You can now log in."
+    }
+
+@router.post("/resend-verification")
+def resend_verification(
+    request_data: ResendVerificationRequest,
+    db: Session = Depends(get_db),
+):
+    try:
+        resend_verification_email(
+            db,
+            str(request_data.email),
+        )
+    except Exception:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Unable to send verification email. Please try again later.",
+        )
+
+    return {
+        "message": (
+            "If an unverified account exists for this email, "
+            "a verification email will be sent."
+        )
+    }

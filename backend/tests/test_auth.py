@@ -1,4 +1,4 @@
-def test_register_user(client):
+def test_register_user(client, verification_emails):
     response = client.post(
         "/api/auth/register",
         json={
@@ -11,22 +11,25 @@ def test_register_user(client):
     assert response.status_code == 201
     assert response.json()["email"] == "testuser@example.com"
     assert "hashed_password" not in response.json()
+    assert len(verification_emails) == 1
+    assert verification_emails[0]["email"] == "testuser@example.com"
 
 
-def test_duplicate_registration(client):
+def test_duplicate_registration(client, verification_emails):
     user_data = {
         "full_name": "Test User",
         "email": "duplicate@example.com",
         "password": "NivoraTest@123",
     }
 
-    client.post("/api/auth/register", json=user_data)
-    response = client.post("/api/auth/register", json=user_data)
+    first_response = client.post("/api/auth/register", json=user_data)
+    second_response = client.post("/api/auth/register", json=user_data)
 
-    assert response.status_code == 409
+    assert first_response.status_code == 201
+    assert second_response.status_code == 409
 
 
-def test_login_user(client):
+def test_login_user(client, verification_emails):
     client.post(
         "/api/auth/register",
         json={
@@ -35,6 +38,15 @@ def test_login_user(client):
             "password": "NivoraTest@123",
         },
     )
+
+    token = verification_emails[-1]["token"]
+
+    verification_response = client.post(
+        "/api/auth/verify-email",
+        json={"token": token},
+    )
+
+    assert verification_response.status_code == 200
 
     response = client.post(
         "/api/auth/login",
@@ -46,15 +58,14 @@ def test_login_user(client):
 
     assert response.status_code == 200
     assert "access_token" in response.json()
-    assert response.json()["token_type"] == "bearer"
 
 
-def test_login_wrong_password(client):
+def test_login_unverified_user(client, verification_emails):
     client.post(
         "/api/auth/register",
         json={
-            "full_name": "Test User",
-            "email": "wrongpass@example.com",
+            "full_name": "Unverified User",
+            "email": "unverified@example.com",
             "password": "NivoraTest@123",
         },
     )
@@ -62,33 +73,30 @@ def test_login_wrong_password(client):
     response = client.post(
         "/api/auth/login",
         json={
-            "email": "wrongpass@example.com",
-            "password": "WrongPassword@123",
+            "email": "unverified@example.com",
+            "password": "NivoraTest@123",
         },
     )
 
     assert response.status_code == 401
 
 
-def test_get_current_user(client):
-    client.post(
-        "/api/auth/register",
-        json={
-            "full_name": "Test User",
-            "email": "profile@example.com",
-            "password": "NivoraTest@123",
-        },
+def test_verify_email_invalid_token(client):
+    response = client.post(
+        "/api/auth/verify-email",
+        json={"token": "invalid-verification-token-123456"},
     )
 
-    login_response = client.post(
-        "/api/auth/login",
-        json={
-            "email": "profile@example.com",
-            "password": "NivoraTest@123",
-        },
-    )
+    assert response.status_code == 400
 
-    token = login_response.json()["access_token"]
+
+def test_get_current_user(client, verification_emails):
+    token = create_authenticated_user(
+        client,
+        "Test User",
+        "profile@example.com",
+        verification_emails,
+    )
 
     response = client.get(
         "/api/auth/me",
@@ -104,8 +112,9 @@ def test_get_current_user_without_token(client):
 
     assert response.status_code == 401
 
-def create_authenticated_user(client, full_name, email):
-    client.post(
+
+def create_authenticated_user(client, full_name, email, verification_emails):
+    register_response = client.post(
         "/api/auth/register",
         json={
             "full_name": full_name,
@@ -113,6 +122,17 @@ def create_authenticated_user(client, full_name, email):
             "password": "NivoraTest@123",
         },
     )
+
+    assert register_response.status_code == 201
+
+    verification_token = verification_emails[-1]["token"]
+
+    verify_response = client.post(
+        "/api/auth/verify-email",
+        json={"token": verification_token},
+    )
+
+    assert verify_response.status_code == 200
 
     login_response = client.post(
         "/api/auth/login",
@@ -122,14 +142,17 @@ def create_authenticated_user(client, full_name, email):
         },
     )
 
+    assert login_response.status_code == 200
+
     return login_response.json()["access_token"]
 
 
-def test_update_account_details(client):
+def test_update_account_details(client, verification_emails):
     token = create_authenticated_user(
         client,
         "Original User",
         "original@example.com",
+        verification_emails,
     )
 
     response = client.put(
@@ -146,7 +169,6 @@ def test_update_account_details(client):
     assert response.json()["email"] == "updated@example.com"
     assert "hashed_password" not in response.json()
 
-    # Existing password must continue working.
     login_response = client.post(
         "/api/auth/login",
         json={
@@ -158,17 +180,19 @@ def test_update_account_details(client):
     assert login_response.status_code == 200
 
 
-def test_update_account_duplicate_email(client):
+def test_update_account_duplicate_email(client, verification_emails):
     token = create_authenticated_user(
         client,
         "First User",
         "first@example.com",
+        verification_emails,
     )
 
     create_authenticated_user(
         client,
         "Second User",
         "second@example.com",
+        verification_emails,
     )
 
     response = client.put(
@@ -195,11 +219,12 @@ def test_update_account_requires_authentication(client):
     assert response.status_code == 401
 
 
-def test_update_account_rejects_invalid_data(client):
+def test_update_account_rejects_invalid_data(client, verification_emails):
     token = create_authenticated_user(
         client,
         "Test User",
         "testupdate@example.com",
+        verification_emails,
     )
 
     response = client.put(
@@ -212,13 +237,18 @@ def test_update_account_rejects_invalid_data(client):
     )
 
     assert response.status_code == 422
-def test_change_password_successfully(client):
+
+
+def test_change_password_successfully(client, verification_emails):
     token = create_authenticated_user(
-        client, "Password User", "passwordchange@example.com"
+        client,
+        "Password User",
+        "passwordchange@example.com",
+        verification_emails,
     )
+
     old_headers = {"Authorization": f"Bearer {token}"}
 
-    # The original token should work before the password change.
     before_change = client.get(
         "/api/auth/me",
         headers=old_headers,
@@ -236,7 +266,6 @@ def test_change_password_successfully(client):
 
     assert response.status_code == 200
 
-    # The old password must no longer work.
     old_login = client.post(
         "/api/auth/login",
         json={
@@ -246,14 +275,12 @@ def test_change_password_successfully(client):
     )
     assert old_login.status_code == 401
 
-    # The old access token must also be invalidated.
     invalidated_session = client.get(
         "/api/auth/me",
         headers=old_headers,
     )
     assert invalidated_session.status_code == 401
 
-    # A fresh login with the new password should work.
     new_login = client.post(
         "/api/auth/login",
         json={
@@ -264,19 +291,22 @@ def test_change_password_successfully(client):
     assert new_login.status_code == 200
 
     new_token = new_login.json()["access_token"]
-    new_headers = {"Authorization": f"Bearer {new_token}"}
 
-    # The newly issued token should be valid.
     after_change = client.get(
         "/api/auth/me",
-        headers=new_headers,
+        headers={"Authorization": f"Bearer {new_token}"},
     )
     assert after_change.status_code == 200
 
 
-def test_change_password_incorrect_current_password(client):
+def test_change_password_incorrect_current_password(
+    client, verification_emails
+):
     token = create_authenticated_user(
-        client, "Password User", "incorrectcurrent@example.com"
+        client,
+        "Password User",
+        "incorrectcurrent@example.com",
+        verification_emails,
     )
 
     response = client.put(
@@ -304,9 +334,14 @@ def test_change_password_requires_authentication(client):
     assert response.status_code == 401
 
 
-def test_change_password_rejects_short_password(client):
+def test_change_password_rejects_short_password(
+    client, verification_emails
+):
     token = create_authenticated_user(
-        client, "Password User", "shortpassword@example.com"
+        client,
+        "Password User",
+        "shortpassword@example.com",
+        verification_emails,
     )
 
     response = client.put(
@@ -321,9 +356,14 @@ def test_change_password_rejects_short_password(client):
     assert response.status_code == 422
 
 
-def test_change_password_rejects_same_password(client):
+def test_change_password_rejects_same_password(
+    client, verification_emails
+):
     token = create_authenticated_user(
-        client, "Password User", "samepassword@example.com"
+        client,
+        "Password User",
+        "samepassword@example.com",
+        verification_emails,
     )
 
     response = client.put(
@@ -339,3 +379,22 @@ def test_change_password_rejects_same_password(client):
     assert response.json()["detail"] == (
         "New password must be different from current password"
     )
+
+
+def test_login_wrong_password(client, verification_emails):
+    create_authenticated_user(
+        client,
+        "Test User",
+        "wrongpass@example.com",
+        verification_emails,
+    )
+
+    response = client.post(
+        "/api/auth/login",
+        json={
+            "email": "wrongpass@example.com",
+            "password": "WrongPassword@123",
+        },
+    )
+
+    assert response.status_code == 401

@@ -27,7 +27,22 @@ class User(Base):
         String(255), nullable=True
     )
 
-    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    is_active: Mapped[bool] = mapped_column(
+        Boolean, default=True, nullable=False
+    )
+
+    # Email verification
+    email_verified: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default="0", nullable=False
+    )
+
+    verification_token_hash: Mapped[str | None] = mapped_column(
+        String(64), nullable=True
+    )
+
+    verification_token_expires_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
 
     token_version: Mapped[int] = mapped_column(
         Integer, default=0, server_default="0", nullable=False

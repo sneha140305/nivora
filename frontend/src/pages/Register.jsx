@@ -59,7 +59,7 @@ function Register() {
 
       navigate("/login", {
         state: {
-          message: "Account created successfully! Please log in.",
+          message: "Account created successfully! Please check your email and verify your account before logging in.",
         },
       });
     } catch (err) {

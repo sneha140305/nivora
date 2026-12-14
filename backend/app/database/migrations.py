@@ -66,3 +66,39 @@ def migrate_message_image_column():
                     "ADD COLUMN image_url VARCHAR(500)"
                 )
             )
+
+def migrate_user_email_verification_columns():
+    inspector = inspect(engine)
+
+    if "users" not in inspector.get_table_names():
+        return
+
+    existing_columns = {
+        column["name"]
+        for column in inspector.get_columns("users")
+    }
+
+    with engine.begin() as connection:
+        if "email_verified" not in existing_columns:
+            connection.execute(
+                text(
+                    "ALTER TABLE users "
+                    "ADD COLUMN email_verified BOOLEAN NOT NULL DEFAULT 1"
+                )
+            )
+
+        if "verification_token_hash" not in existing_columns:
+            connection.execute(
+                text(
+                    "ALTER TABLE users "
+                    "ADD COLUMN verification_token_hash VARCHAR(64)"
+                )
+            )
+
+        if "verification_token_expires_at" not in existing_columns:
+            connection.execute(
+                text(
+                    "ALTER TABLE users "
+                    "ADD COLUMN verification_token_expires_at DATETIME"
+                )
+            )

@@ -1,0 +1,58 @@
+import smtplib
+from email.message import EmailMessage
+
+from app.core.config import (
+    FRONTEND_URL,
+    SMTP_FROM_EMAIL,
+    SMTP_HOST,
+    SMTP_PASSWORD,
+    SMTP_PORT,
+    SMTP_USERNAME,
+)
+
+
+def send_verification_email(
+    email: str,
+    full_name: str,
+    token: str,
+) -> None:
+    if not all([
+        SMTP_USERNAME,
+        SMTP_PASSWORD,
+        SMTP_FROM_EMAIL,
+    ]):
+        raise RuntimeError("Email service is not configured")
+
+    verification_link = (
+        f"{FRONTEND_URL}/verify-email?token={token}"
+    )
+
+    message = EmailMessage()
+
+    message["Subject"] = "Verify your NIVORA account"
+    message["From"] = SMTP_FROM_EMAIL
+    message["To"] = email
+
+    message.set_content(
+        f"""
+Hello {full_name},
+
+Welcome to NIVORA!
+
+Please verify your email address by clicking the link below:
+
+{verification_link}
+
+This verification link expires in 24 hours.
+
+If you did not create this account, you can ignore this email.
+
+Regards,
+Team NIVORA
+"""
+    )
+
+    with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=15) as server:
+        server.starttls()
+        server.login(SMTP_USERNAME, SMTP_PASSWORD)
+        server.send_message(message)
