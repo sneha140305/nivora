@@ -1,3 +1,7 @@
+from datetime import UTC, datetime, timedelta
+
+from app.models.user import User
+
 def test_register_user(client, verification_emails):
     response = client.post(
         "/api/auth/register",
@@ -398,3 +402,152 @@ def test_login_wrong_password(client, verification_emails):
     )
 
     assert response.status_code == 401
+
+def test_password_reset_successfully(
+    client, verification_emails, password_reset_emails
+):
+    old_token = create_authenticated_user(
+        client,
+        "Reset User",
+        "reset@example.com",
+        verification_emails,
+    )
+
+    request_response = client.post(
+        "/api/auth/forgot-password",
+        json={"email": "reset@example.com"},
+    )
+
+    assert request_response.status_code == 200
+    assert len(password_reset_emails) == 1
+
+    reset_token = password_reset_emails[0]["token"]
+
+    reset_response = client.post(
+        "/api/auth/reset-password",
+        json={
+            "token": reset_token,
+            "new_password": "NewNivora@456",
+        },
+    )
+
+    assert reset_response.status_code == 200
+
+    # Old password must fail.
+    old_login = client.post(
+        "/api/auth/login",
+        json={
+            "email": "reset@example.com",
+            "password": "NivoraTest@123",
+        },
+    )
+    assert old_login.status_code == 401
+
+    # New password must work.
+    new_login = client.post(
+        "/api/auth/login",
+        json={
+            "email": "reset@example.com",
+            "password": "NewNivora@456",
+        },
+    )
+    assert new_login.status_code == 200
+
+    # Previously issued session must be invalidated.
+    old_session = client.get(
+        "/api/auth/me",
+        headers={"Authorization": f"Bearer {old_token}"},
+    )
+    assert old_session.status_code == 401
+
+    # Reset token must not be reusable.
+    reused_token = client.post(
+        "/api/auth/reset-password",
+        json={
+            "token": reset_token,
+            "new_password": "AnotherNivora@789",
+        },
+    )
+    assert reused_token.status_code == 400
+
+def test_password_reset_invalid_token(client):
+    response = client.post(
+        "/api/auth/reset-password",
+        json={
+            "token": "invalid-password-reset-token-123456",
+            "new_password": "NewNivora@456",
+        },
+    )
+
+    assert response.status_code == 400
+
+def test_password_reset_expired_token(
+    client, db_session, verification_emails, password_reset_emails
+):
+    create_authenticated_user(
+        client,
+        "Expired User",
+        "expired@example.com",
+        verification_emails,
+    )
+
+    client.post(
+        "/api/auth/forgot-password",
+        json={"email": "expired@example.com"},
+    )
+
+    reset_token = password_reset_emails[0]["token"]
+
+    user = db_session.query(User).filter(
+        User.email == "expired@example.com"
+    ).first()
+
+    user.password_reset_token_expires_at = (
+        datetime.now(UTC) - timedelta(minutes=5)
+    )
+    db_session.commit()
+
+    response = client.post(
+        "/api/auth/reset-password",
+        json={
+            "token": reset_token,
+            "new_password": "NewNivora@456",
+        },
+    )
+
+    assert response.status_code == 400
+
+def test_forgot_password_unknown_email(
+    client, password_reset_emails
+):
+    response = client.post(
+        "/api/auth/forgot-password",
+        json={"email": "unknown@example.com"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["message"] == (
+        "If an eligible account exists, a password reset link has been sent."
+    )
+    assert len(password_reset_emails) == 0
+
+def test_forgot_password_known_email(
+    client, verification_emails, password_reset_emails
+):
+    create_authenticated_user(
+        client,
+        "Known User",
+        "known@example.com",
+        verification_emails,
+    )
+
+    response = client.post(
+        "/api/auth/forgot-password",
+        json={"email": "known@example.com"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["message"] == (
+        "If an eligible account exists, a password reset link has been sent."
+    )
+    assert len(password_reset_emails) == 1

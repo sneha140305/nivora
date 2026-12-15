@@ -102,3 +102,31 @@ def migrate_user_email_verification_columns():
                     "ADD COLUMN verification_token_expires_at DATETIME"
                 )
             )
+
+def migrate_user_password_reset_columns():
+    inspector = inspect(engine)
+
+    if "users" not in inspector.get_table_names():
+        return
+
+    existing_columns = {
+        column["name"]
+        for column in inspector.get_columns("users")
+    }
+
+    with engine.begin() as connection:
+        if "password_reset_token_hash" not in existing_columns:
+            connection.execute(
+                text(
+                    "ALTER TABLE users "
+                    "ADD COLUMN password_reset_token_hash VARCHAR(64)"
+                )
+            )
+
+        if "password_reset_token_expires_at" not in existing_columns:
+            connection.execute(
+                text(
+                    "ALTER TABLE users "
+                    "ADD COLUMN password_reset_token_expires_at DATETIME"
+                )
+            )

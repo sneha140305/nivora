@@ -222,3 +222,32 @@
     margin-bottom: 30px;
   }
 }
+.auth-field-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.auth-field-heading a {
+  color: #64816D;
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.auth-field-heading a:hover {
+  color: #28594D;
+  text-decoration: underline;
+}
+
+.auth-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  text-decoration: none;
+}
+
+.auth-back:hover {
+  color: #28594D;
+}

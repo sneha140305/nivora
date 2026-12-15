@@ -126,7 +126,10 @@ function Login() {
             </div>
 
             <div className="auth-field">
-              <label htmlFor="password">Password</label>
+              <div className="auth-field-heading">
+                <label htmlFor="password">Password</label>
+                <Link to="/forgot-password">Forgot password?</Link>
+              </div>
 
               <div className="password-wrapper">
                 <input

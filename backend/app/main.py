@@ -11,7 +11,7 @@ from app.api.profile import router as profile_router
 from app.api.safety import router as safety_router
 from app.api.typing import router as typing_router
 from app.database.base import Base
-from app.database.migrations import migrate_profile_photo_columns
+from app.database.migrations import migrate_profile_photo_columns, migrate_user_password_reset_columns
 from app.database.session import engine
 from app.models import LifestyleProfile, Notification, User  # noqa: F401
 from app.api.favorites import router as favorites_router
@@ -20,6 +20,7 @@ from app.database.migrations import (
     migrate_profile_photo_columns,
     migrate_message_image_column,
     migrate_user_email_verification_columns,
+    migrate_user_password_reset_columns,
 )
 
 # Create database tables
@@ -27,6 +28,8 @@ Base.metadata.create_all(bind=engine)
 migrate_profile_photo_columns()
 migrate_message_image_column()
 migrate_user_email_verification_columns()
+migrate_user_password_reset_columns()
+
 app = FastAPI(
     title="NIVORA API",
     description="Lifestyle-Based Smart Roommate Matching Platform",

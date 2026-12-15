@@ -29,9 +29,11 @@ from app.services.auth import (
     resend_verification_email,
     verify_email_token,
 )
-
+import logging
+from app.schemas.auth import ForgotPasswordRequest, ResetPasswordRequest
+from app.services.auth import request_password_reset, reset_password
 router = APIRouter(prefix="/api/auth", tags=["Authentication"])
-
+logger = logging.getLogger(__name__)
 @router.post(
     "/register",
     response_model=UserResponse,
@@ -218,3 +220,33 @@ def resend_verification(
             "a verification email will be sent."
         )
     }
+
+@router.post("/forgot-password")
+def forgot_password(
+    payload: ForgotPasswordRequest,
+    db: Session = Depends(get_db),
+):
+    try:
+        request_password_reset(db, payload.email)
+    except Exception:
+        logger.exception("Password reset email could not be sent")
+
+    return {
+        "message": "If an eligible account exists, a password reset link has been sent."
+    }
+
+
+@router.post("/reset-password")
+def reset_password_endpoint(
+    payload: ResetPasswordRequest,
+    db: Session = Depends(get_db),
+):
+    success = reset_password(db, payload.token, payload.new_password)
+
+    if not success:
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid or expired password reset link.",
+        )
+
+    return {"message": "Password reset successfully. Please log in again."}

@@ -12,7 +12,8 @@ from app.core.security import (
 from app.models.user import User
 from app.schemas.auth import UserRegister
 from app.services.email import send_verification_email
-
+from app.core.config import PASSWORD_RESET_EXPIRE_MINUTES
+from app.services.email import send_password_reset_email
 
 def register_user(db: Session, user_data: UserRegister) -> User:
     email = str(user_data.email).lower()
@@ -143,3 +144,63 @@ def authenticate_user(
         return None
 
     return user
+
+def request_password_reset(db: Session, email: str) -> None:
+    normalized_email = email.strip().lower()
+
+    user = db.query(User).filter(User.email == normalized_email).first()
+
+    # Do not reveal whether an account exists or is verified.
+    if not user or not user.is_active or not user.email_verified:
+        return
+
+    token = create_verification_token()
+
+    user.password_reset_token_hash = hash_verification_token(token)
+    user.password_reset_token_expires_at = (
+        datetime.now(UTC) + timedelta(minutes=PASSWORD_RESET_EXPIRE_MINUTES)
+    )
+    db.commit()
+
+    try:
+        send_password_reset_email(user.email, user.full_name, token)
+    except Exception:
+        user.password_reset_token_hash = None
+        user.password_reset_token_expires_at = None
+        db.commit()
+        raise
+
+
+def reset_password(db: Session, token: str, new_password: str) -> bool:
+    token_hash = hash_verification_token(token)
+
+    user = (
+        db.query(User)
+        .filter(User.password_reset_token_hash == token_hash)
+        .first()
+    )
+
+    if not user:
+        return False
+
+    expires_at = user.password_reset_token_expires_at
+
+    if expires_at is None:
+        return False
+
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=UTC)
+
+    if expires_at <= datetime.now(UTC):
+        user.password_reset_token_hash = None
+        user.password_reset_token_expires_at = None
+        db.commit()
+        return False
+
+    user.hashed_password = hash_password(new_password)
+    user.token_version += 1
+    user.password_reset_token_hash = None
+    user.password_reset_token_expires_at = None
+
+    db.commit()
+    return True

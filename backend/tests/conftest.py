@@ -116,3 +116,21 @@ def mock_email_verification(request, monkeypatch):
     )
 
     return sent_emails
+
+@pytest.fixture
+def password_reset_emails(monkeypatch):
+    sent_emails = []
+
+    def fake_send_password_reset_email(email, full_name, token):
+        sent_emails.append({
+            "email": email,
+            "full_name": full_name,
+            "token": token,
+        })
+
+    monkeypatch.setattr(
+        "app.services.auth.send_password_reset_email",
+        fake_send_password_reset_email,
+    )
+
+    return sent_emails
