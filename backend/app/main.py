@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.auth import router as auth_router
 from app.api.connections import router as connections_router
+from app.api.favorites import router as favorites_router
 from app.api.matching import router as matching_router
 from app.api.messages import router as messages_router
 from app.api.notifications import router as notifications_router
@@ -10,17 +11,20 @@ from app.api.presence import router as presence_router
 from app.api.profile import router as profile_router
 from app.api.safety import router as safety_router
 from app.api.typing import router as typing_router
+from app.api.websocket import router as websocket_router
 from app.database.base import Base
-from app.database.migrations import migrate_profile_photo_columns, migrate_user_password_reset_columns
-from app.database.session import engine
-from app.models import LifestyleProfile, Notification, User  # noqa: F401
-from app.api.favorites import router as favorites_router
-from app.models import UserFavorite  # noqa: F401
 from app.database.migrations import (
-    migrate_profile_photo_columns,
     migrate_message_image_column,
+    migrate_profile_photo_columns,
     migrate_user_email_verification_columns,
     migrate_user_password_reset_columns,
+)
+from app.database.session import engine
+from app.models import (  # noqa: F401
+    LifestyleProfile,
+    Notification,
+    User,
+    UserFavorite,
 )
 
 # Create database tables
@@ -56,6 +60,7 @@ app.include_router(safety_router)
 app.include_router(presence_router)
 app.include_router(typing_router)
 app.include_router(favorites_router)
+app.include_router(websocket_router)
 
 @app.get("/")
 def home():
