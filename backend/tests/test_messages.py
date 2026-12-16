@@ -1,3 +1,5 @@
+from contextlib import contextmanager
+
 from conftest import TestingSessionLocal
 
 from app.models.user_block import UserBlock
@@ -55,6 +57,23 @@ def create_accepted_connection(
         json={"status": "accepted"},
     )
     assert response.status_code == 200
+
+
+@contextmanager
+def connect_authenticated_websocket(client, headers):
+    token = headers["Authorization"].split(" ", 1)[1]
+
+    with client.websocket_connect("/api/ws") as websocket:
+        websocket.send_json({
+            "type": "authenticate",
+            "token": token,
+        })
+
+        authenticated = websocket.receive_json()
+
+        assert authenticated["type"] == "authenticated"
+
+        yield websocket
 
 
 def test_messages_require_authentication(client):
@@ -201,7 +220,9 @@ def test_cannot_message_yourself(client):
     assert response.status_code == 400
 
 
-def test_accepted_connection_without_messages_appears_in_conversations(client):
+def test_accepted_connection_without_messages_appears_in_conversations(
+    client,
+):
     sender_headers, _ = create_user(
         client, "empty_chat_sender@example.com", "Sender"
     )
@@ -507,3 +528,91 @@ def test_send_image_without_caption(client, monkeypatch):
     assert response.status_code == 201
     assert response.json()["content"] == "Image"
     assert response.json()["image_url"].endswith("photo.jpg")
+
+
+def test_text_message_is_delivered_in_real_time(client):
+    sender_headers, sender_id = create_user(
+        client, "realtime_sender@example.com", "Sender"
+    )
+    receiver_headers, receiver_id = create_user(
+        client, "realtime_receiver@example.com", "Receiver"
+    )
+
+    create_accepted_connection(
+        client,
+        sender_headers,
+        receiver_headers,
+        receiver_id,
+    )
+
+    with connect_authenticated_websocket(
+        client, receiver_headers
+    ) as websocket:
+        response = client.post(
+            f"/api/messages/chat/{receiver_id}",
+            headers=sender_headers,
+            json={"content": "Hello in real time!"},
+        )
+
+        assert response.status_code == 201
+
+        event = websocket.receive_json()
+
+        assert event["type"] == "new_message"
+        assert event["message"]["sender_id"] == sender_id
+        assert event["message"]["recipient_id"] == receiver_id
+        assert event["message"]["content"] == "Hello in real time!"
+
+
+def test_image_message_is_delivered_in_real_time(
+    client, monkeypatch
+):
+    sender_headers, sender_id = create_user(
+        client, "realtime_image_sender@example.com", "Sender"
+    )
+    receiver_headers, receiver_id = create_user(
+        client, "realtime_image_receiver@example.com", "Receiver"
+    )
+
+    create_accepted_connection(
+        client,
+        sender_headers,
+        receiver_headers,
+        receiver_id,
+    )
+
+    async def mock_upload_chat_image(file):
+        return (
+            "https://res.cloudinary.com/demo/image/upload/realtime.jpg"
+        )
+
+    monkeypatch.setattr(
+        "app.api.messages.upload_chat_image",
+        mock_upload_chat_image,
+    )
+
+    with connect_authenticated_websocket(
+        client, receiver_headers
+    ) as websocket:
+        response = client.post(
+            f"/api/messages/chat/{receiver_id}/image",
+            headers=sender_headers,
+            files={
+                "file": (
+                    "realtime.jpg",
+                    b"fake-image-content",
+                    "image/jpeg",
+                )
+            },
+            data={"caption": "Live image"},
+        )
+
+        assert response.status_code == 201
+
+        event = websocket.receive_json()
+
+        assert event["type"] == "new_message"
+        assert event["message"]["sender_id"] == sender_id
+        assert event["message"]["recipient_id"] == receiver_id
+        assert event["message"]["content"] == "Live image"
+        assert event["message"]["image_url"].endswith("realtime.jpg")

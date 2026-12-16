@@ -1,12 +1,13 @@
 from datetime import UTC, datetime
+
 from fastapi import (
     APIRouter,
     Depends,
-    HTTPException,
-    status,
     File,
-    UploadFile,
     Form,
+    HTTPException,
+    UploadFile,
+    status,
 )
 from sqlalchemy import and_, desc, func, or_
 from sqlalchemy.orm import Session
@@ -20,9 +21,10 @@ from app.schemas.message import (
     MessageCreate,
     MessageResponse,
 )
+from app.services.chat_image import upload_chat_image
 from app.services.notification import create_notification
 from app.services.safety import is_blocked
-from app.services.chat_image import upload_chat_image
+from app.services.websocket_manager import manager
 
 router = APIRouter(prefix="/api/messages", tags=["Messages"])
 
@@ -55,6 +57,17 @@ def verify_accepted_connection(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Messaging is allowed only between accepted connections.",
         )
+    
+async def broadcast_message(message: Message):
+    await manager.send_to_user(
+        message.recipient_id,
+        {
+            "type": "new_message",
+            "message": MessageResponse.model_validate(message).model_dump(
+                mode="json"
+            ),
+        },
+    )
 
 @router.post(
     "/chat/{user_id}/image",
@@ -125,6 +138,7 @@ async def send_image_message(
 
     db.commit()
     db.refresh(message)
+    await broadcast_message(message)
 
     return message
 
@@ -133,7 +147,7 @@ async def send_image_message(
     response_model=MessageResponse,
     status_code=status.HTTP_201_CREATED,
 )
-def send_message(
+async def send_message(
     user_id: int,
     message_data: MessageCreate,
     db: Session = Depends(get_db),
@@ -187,6 +201,7 @@ def send_message(
 
     db.commit()
     db.refresh(message)
+    await broadcast_message(message)
     return message
 
 

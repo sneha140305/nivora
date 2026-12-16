@@ -111,6 +111,7 @@ function Conversation() {
     }
   }, [userId]);
 
+  // Load roommate details.
   useEffect(() => {
     let isMounted = true;
 
@@ -136,16 +137,87 @@ function Conversation() {
     };
   }, [userId]);
 
+  // Load conversation history once.
   useEffect(() => {
     const timer = setTimeout(fetchMessages, 0);
-    const interval = setInterval(fetchMessages, 5000);
 
-    return () => {
-      clearTimeout(timer);
-      clearInterval(interval);
-    };
+    return () => clearTimeout(timer);
   }, [fetchMessages]);
 
+  // Establish authenticated real-time WebSocket connection.
+  useEffect(() => {
+    const token = localStorage.getItem("nivora_token");
+
+    if (!token || !user?.id) return;
+
+    const apiBaseUrl =
+      import.meta.env.VITE_API_BASE_URL || "http://localhost:8000";
+
+    const wsBaseUrl = apiBaseUrl
+      .replace(/^http:/, "ws:")
+      .replace(/^https:/, "wss:")
+      .replace(/\/+$/, "");
+
+    const socket = new WebSocket(`${wsBaseUrl}/api/ws`);
+
+    socket.onopen = () => {
+      socket.send(
+        JSON.stringify({
+          type: "authenticate",
+          token,
+        })
+      );
+    };
+
+    socket.onmessage = async (event) => {
+      try {
+        const data = JSON.parse(event.data);
+
+        if (data.type !== "new_message") return;
+
+        const incomingMessage = data.message;
+
+        // Ignore messages from other conversations.
+        if (
+          Number(incomingMessage.sender_id) !== Number(userId) ||
+          Number(incomingMessage.recipient_id) !== Number(user.id)
+        ) {
+          return;
+        }
+
+        setMessages((previous) => {
+          const alreadyExists = previous.some(
+            (message) => message.id === incomingMessage.id
+          );
+
+          if (alreadyExists) return previous;
+
+          return [...previous, incomingMessage];
+        });
+
+        // Mark received messages as read.
+        try {
+          await apiRequest(`/api/messages/chat/${userId}/read`, {
+            method: "PATCH",
+          });
+        } catch (err) {
+          console.error("Unable to mark message as read:", err);
+        }
+      } catch (err) {
+        console.error("WebSocket message error:", err);
+      }
+    };
+
+    socket.onerror = (event) => {
+      console.error("WebSocket connection error:", event);
+    };
+
+    return () => {
+      socket.close();
+    };
+  }, [userId, user?.id]);
+
+  // Refresh presence independently of message delivery.
   useEffect(() => {
     const timer = setTimeout(fetchPresence, 0);
     const interval = setInterval(fetchPresence, 30000);
@@ -156,6 +228,7 @@ function Conversation() {
     };
   }, [fetchPresence]);
 
+  // Typing indicator polling remains unchanged.
   useEffect(() => {
     const timer = setTimeout(fetchTypingStatus, 0);
     const interval = setInterval(fetchTypingStatus, 2000);
@@ -166,6 +239,7 @@ function Conversation() {
     };
   }, [fetchTypingStatus]);
 
+  // Stop typing when leaving the conversation.
   useEffect(() => {
     return () => {
       if (typingActiveRef.current) {
@@ -178,6 +252,7 @@ function Conversation() {
     };
   }, [userId]);
 
+  // Automatically scroll to the latest message.
   useEffect(() => {
     bottomRef.current?.scrollIntoView({
       behavior: "smooth",
@@ -185,6 +260,7 @@ function Conversation() {
     });
   }, [messages]);
 
+  // Clean up image preview URLs.
   useEffect(() => {
     return () => {
       if (imagePreview) {
@@ -304,6 +380,8 @@ function Conversation() {
 
       setContent("");
       await stopTyping();
+
+      // Refresh sender's own chat history.
       await fetchMessages();
     } catch (err) {
       setError(err.message || "Unable to send message.");
