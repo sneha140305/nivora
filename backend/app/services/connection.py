@@ -1,3 +1,4 @@
+import logging
 from datetime import UTC, datetime
 
 from sqlalchemy import or_
@@ -6,8 +7,23 @@ from sqlalchemy.orm import Session
 from app.models.connection import ConnectionRequest
 from app.models.profile import LifestyleProfile
 from app.models.user import User
+from app.services.email import (
+    send_connection_request_email,
+    send_connection_accepted_email,
+)
 from app.services.notification import create_notification
 from app.services.safety import is_blocked
+
+
+logger = logging.getLogger(__name__)
+
+
+def send_email_safely(email_function, *args):
+    """Send an email without interrupting the main application action."""
+    try:
+        email_function(*args)
+    except Exception:
+        logger.exception("Failed to send NIVORA activity email.")
 
 
 def send_connection_request(
@@ -43,6 +59,12 @@ def send_connection_request(
             "This user does not have a completed lifestyle profile."
         )
 
+    sender = (
+        db.query(User)
+        .filter(User.id == sender_id)
+        .first()
+    )
+
     existing = (
         db.query(ConnectionRequest)
         .filter(
@@ -66,7 +88,9 @@ def send_connection_request(
 
         if request.status == "pending":
             if request.sender_id == sender_id:
-                raise ValueError("You have already sent a request to this user.")
+                raise ValueError(
+                    "You have already sent a request to this user."
+                )
 
             raise ValueError(
                 "This user has already sent you a request. "
@@ -93,6 +117,15 @@ def send_connection_request(
 
             db.commit()
             db.refresh(request)
+
+            if receiver.email_verified and sender:
+                send_email_safely(
+                    send_connection_request_email,
+                    receiver.email,
+                    receiver.full_name,
+                    sender.full_name,
+                )
+
             return request
 
     connection = ConnectionRequest(
@@ -116,6 +149,14 @@ def send_connection_request(
     db.commit()
     db.refresh(connection)
 
+    if receiver.email_verified and sender:
+        send_email_safely(
+            send_connection_request_email,
+            receiver.email,
+            receiver.full_name,
+            sender.full_name,
+        )
+
     return connection
 
 
@@ -135,7 +176,9 @@ def update_connection_request(
         raise ValueError("Connection request not found.")
 
     if request.receiver_id != current_user_id:
-        raise PermissionError("You can only respond to requests sent to you.")
+        raise PermissionError(
+            "You can only respond to requests sent to you."
+        )
 
     if request.status != "pending":
         raise ValueError("This request has already been processed.")
@@ -155,6 +198,27 @@ def update_connection_request(
 
     db.commit()
     db.refresh(request)
+
+    if new_status == "accepted":
+        requester = (
+            db.query(User)
+            .filter(User.id == request.sender_id)
+            .first()
+        )
+
+        accepter = (
+            db.query(User)
+            .filter(User.id == current_user_id)
+            .first()
+        )
+
+        if requester and requester.email_verified and accepter:
+            send_email_safely(
+                send_connection_accepted_email,
+                requester.email,
+                requester.full_name,
+                accepter.full_name,
+            )
 
     return request
 

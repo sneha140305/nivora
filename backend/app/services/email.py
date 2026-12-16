@@ -102,3 +102,74 @@ Team NIVORA
         server.starttls()
         server.login(SMTP_USERNAME, SMTP_PASSWORD)
         server.send_message(message)
+
+def send_connection_request_email(
+    email: str,
+    full_name: str,
+    sender_name: str,
+) -> None:
+    if not all([SMTP_USERNAME, SMTP_PASSWORD, SMTP_FROM_EMAIL]):
+        raise RuntimeError("Email service is not configured")
+
+    message = EmailMessage()
+    message["Subject"] = "You have a new connection request on NIVORA"
+    message["From"] = SMTP_FROM_EMAIL
+    message["To"] = email
+
+    message.set_content(
+        f"""
+Hello {full_name},
+
+{sender_name} wants to connect with you on NIVORA!
+
+Visit your connections page to review the request:
+
+{FRONTEND_URL}/connections
+
+Find your rhythm with the right people.
+
+Regards,
+Team NIVORA
+"""
+    )
+
+    with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=15) as server:
+        server.starttls()
+        server.login(SMTP_USERNAME, SMTP_PASSWORD)
+        server.send_message(message)
+
+
+def send_connection_accepted_email(
+    email: str,
+    full_name: str,
+    accepter_name: str,
+) -> None:
+    if not all([SMTP_USERNAME, SMTP_PASSWORD, SMTP_FROM_EMAIL]):
+        raise RuntimeError("Email service is not configured")
+
+    message = EmailMessage()
+    message["Subject"] = "Your NIVORA connection request was accepted!"
+    message["From"] = SMTP_FROM_EMAIL
+    message["To"] = email
+
+    message.set_content(
+        f"""
+Hello {full_name},
+
+Good news! {accepter_name} has accepted your connection request.
+
+You can now start a conversation on NIVORA:
+
+{FRONTEND_URL}/messages
+
+Your space. Your rhythm. Your people.
+
+Regards,
+Team NIVORA
+"""
+    )
+
+    with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=15) as server:
+        server.starttls()
+        server.login(SMTP_USERNAME, SMTP_PASSWORD)
+        server.send_message(message)
