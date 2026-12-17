@@ -634,3 +634,175 @@ def test_matching_rejects_invalid_food_preference(client):
     )
 
     assert response.status_code == 422
+
+def test_recommendations_require_authentication(client):
+    response = client.get("/api/matching/recommendations")
+
+    assert response.status_code == 401
+
+
+def test_recommendations_require_own_profile(client):
+    headers = create_user(
+        client,
+        "recommend_no_profile@example.com",
+        "No Profile User",
+    )
+
+    response = client.get(
+        "/api/matching/recommendations",
+        headers=headers,
+    )
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == (
+        "Please create your lifestyle profile first."
+    )
+
+
+def test_recommendations_return_highest_compatibility_first(client):
+    current_headers = create_user(
+        client,
+        "recommend_current@example.com",
+        "Current User",
+    )
+    create_lifestyle_profile(client, current_headers)
+
+    best_headers = create_user(
+        client,
+        "recommend_best@example.com",
+        "Best Match",
+    )
+    create_lifestyle_profile(client, best_headers)
+
+    other_headers = create_user(
+        client,
+        "recommend_other@example.com",
+        "Other Match",
+    )
+    create_lifestyle_profile(
+        client,
+        other_headers,
+        sleep_time="04:00",
+        wake_time="12:00",
+        cleanliness_level="relaxed",
+        noise_tolerance="high",
+        budget_min=15000,
+        budget_max=20000,
+        social_level="extrovert",
+        guest_frequency="frequently",
+        food_preference="non_vegetarian",
+        pets_allowed=False,
+    )
+
+    response = client.get(
+        "/api/matching/recommendations",
+        headers=current_headers,
+    )
+
+    assert response.status_code == 200
+
+    data = response.json()
+    matches = data["matches"]
+
+    assert data["total_matches"] == 2
+    assert matches[0]["full_name"] == "Best Match"
+    assert matches[0]["compatibility_score"] >= (
+        matches[1]["compatibility_score"]
+    )
+
+
+def test_recommendations_respect_limit(client):
+    current_headers = create_user(
+        client,
+        "recommend_limit_current@example.com",
+        "Current User",
+    )
+    create_lifestyle_profile(client, current_headers)
+
+    for index in range(3):
+        candidate_headers = create_user(
+            client,
+            f"recommend_limit_{index}@example.com",
+            f"Candidate {index}",
+        )
+        create_lifestyle_profile(client, candidate_headers)
+
+    response = client.get(
+        "/api/matching/recommendations?limit=2",
+        headers=current_headers,
+    )
+
+    assert response.status_code == 200
+    assert response.json()["total_matches"] == 2
+    assert len(response.json()["matches"]) == 2
+
+
+def test_recommendations_respect_minimum_compatibility(client):
+    current_headers = create_user(
+        client,
+        "recommend_min_current@example.com",
+        "Current User",
+    )
+    create_lifestyle_profile(client, current_headers)
+
+    candidate_headers = create_user(
+        client,
+        "recommend_min_candidate@example.com",
+        "Different User",
+    )
+    create_lifestyle_profile(
+        client,
+        candidate_headers,
+        sleep_time="04:00",
+        wake_time="12:00",
+        cleanliness_level="relaxed",
+        noise_tolerance="high",
+        budget_min=15000,
+        budget_max=20000,
+        social_level="extrovert",
+        guest_frequency="frequently",
+        food_preference="non_vegetarian",
+        pets_allowed=False,
+    )
+
+    response = client.get(
+        "/api/matching/recommendations?min_compatibility=90",
+        headers=current_headers,
+    )
+
+    assert response.status_code == 200
+
+    for match in response.json()["matches"]:
+        assert match["compatibility_score"] >= 90
+
+
+def test_recommendations_validate_limit(client):
+    headers = create_user(
+        client,
+        "recommend_invalid_limit@example.com",
+        "Current User",
+    )
+    create_lifestyle_profile(client, headers)
+
+    response = client.get(
+        "/api/matching/recommendations?limit=100",
+        headers=headers,
+    )
+
+    assert response.status_code == 422
+
+
+def test_recommendations_validate_minimum_score(client):
+    headers = create_user(
+        client,
+        "recommend_invalid_score@example.com",
+        "Current User",
+    )
+    create_lifestyle_profile(client, headers)
+
+    response = client.get(
+        "/api/matching/recommendations?min_compatibility=150",
+        headers=headers,
+    )
+
+    assert response.status_code == 422

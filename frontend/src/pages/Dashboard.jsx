@@ -41,7 +41,10 @@ function Dashboard() {
   const [recentError, setRecentError] = useState("");
   const [clearingHistory, setClearingHistory] = useState(false);
 
-  // Fetch lifestyle profile
+  const [recommendations, setRecommendations] = useState([]);
+  const [recommendationsLoading, setRecommendationsLoading] = useState(true);
+  const [recommendationsError, setRecommendationsError] = useState("");
+
   useEffect(() => {
     const fetchProfile = async () => {
       try {
@@ -57,14 +60,10 @@ function Dashboard() {
     fetchProfile();
   }, []);
 
-  // Fetch unread notification count
   useEffect(() => {
     const fetchUnreadCount = async () => {
       try {
-        const data = await apiRequest(
-          "/api/notifications/unread-count"
-        );
-
+        const data = await apiRequest("/api/notifications/unread-count");
         setUnreadCount(data.unread_count ?? 0);
       } catch {
         // Keep the dashboard usable if notifications cannot be loaded.
@@ -80,7 +79,6 @@ function Dashboard() {
     };
   }, []);
 
-  // Fetch recently viewed roommates
   useEffect(() => {
     const fetchRecentlyViewed = async () => {
       try {
@@ -96,12 +94,28 @@ function Dashboard() {
     fetchRecentlyViewed();
   }, []);
 
+  useEffect(() => {
+    const fetchRecommendations = async () => {
+      try {
+        const data = await apiRequest(
+          "/api/matching/recommendations?limit=6"
+        );
+        setRecommendations(data.matches ?? []);
+      } catch (error) {
+        setRecommendationsError(error.message);
+      } finally {
+        setRecommendationsLoading(false);
+      }
+    };
+
+    fetchRecommendations();
+  }, []);
+
   const handleLogout = () => {
     logout();
     navigate("/login", { replace: true });
   };
 
-  // Clear recently viewed history
   const handleClearHistory = async () => {
     const confirmed = window.confirm(
       "Are you sure you want to clear your recently viewed history?"
@@ -296,7 +310,6 @@ function Dashboard() {
           </div>
         </section>
 
-        {/* Lifestyle Profile */}
         <section className="dashboard-section" id="profile">
           <div className="dashboard-section-heading">
             <div>
@@ -314,10 +327,7 @@ function Dashboard() {
 
           {loading ? (
             <div className="dashboard-message">
-              <LoaderCircle
-                className="dashboard-spinner"
-                size={22}
-              />
+              <LoaderCircle className="dashboard-spinner" size={22} />
               Loading your lifestyle profile...
             </div>
           ) : profile ? (
@@ -326,10 +336,7 @@ function Dashboard() {
                 const Icon = item.icon;
 
                 return (
-                  <article
-                    className="lifestyle-card"
-                    key={item.label}
-                  >
+                  <article className="lifestyle-card" key={item.label}>
                     <div className="lifestyle-icon">
                       <Icon size={21} />
                     </div>
@@ -363,7 +370,119 @@ function Dashboard() {
           )}
         </section>
 
-        {/* Discover Roommates */}
+        {/* Recommended Roommates */}
+        <section className="dashboard-section" id="recommendations">
+          <div className="dashboard-section-heading">
+            <div>
+              <span>HANDPICKED FOR YOUR LIFESTYLE</span>
+              <h2>Recommended for you</h2>
+            </div>
+
+            <button
+              className="dashboard-text-button"
+              onClick={() => navigate("/discover")}
+            >
+              Explore all <ArrowRight size={16} />
+            </button>
+          </div>
+
+          {recommendationsLoading ? (
+            <div className="dashboard-message">
+              <LoaderCircle className="dashboard-spinner" size={22} />
+              Finding your best roommate matches...
+            </div>
+          ) : recommendationsError ? (
+            <div className="recommendations-empty">
+              <p>{recommendationsError}</p>
+              <button
+                className="dashboard-primary-button"
+                onClick={() => navigate("/profile")}
+              >
+                Check your profile <ArrowRight size={16} />
+              </button>
+            </div>
+          ) : recommendations.length === 0 ? (
+            <div className="recommendations-empty">
+              <div className="recommendations-empty-icon">
+                <Sparkles size={27} />
+              </div>
+
+              <h3>Your matches are waiting to be discovered</h3>
+
+              <p>
+                Complete your lifestyle profile and explore more
+                roommates to find compatible people.
+              </p>
+
+              <button
+                className="dashboard-primary-button"
+                onClick={() => navigate("/discover")}
+              >
+                Discover roommates <ArrowRight size={16} />
+              </button>
+            </div>
+          ) : (
+            <div className="recommendations-grid">
+              {recommendations.map((roommate) => (
+                <article
+                  className="recommendation-card"
+                  key={roommate.user_id}
+                  onClick={() =>
+                    navigate(`/roommates/${roommate.user_id}`)
+                  }
+                >
+                  <div className="recommendation-card-top">
+                    <div className="recommendation-avatar">
+                      {roommate.profile_photo_url ? (
+                        <img
+                          src={roommate.profile_photo_url}
+                          alt={roommate.full_name}
+                        />
+                      ) : (
+                        roommate.full_name?.charAt(0)?.toUpperCase()
+                      )}
+                    </div>
+
+                    <div className="recommendation-score">
+                      <Sparkles size={14} />
+                      {Math.round(roommate.compatibility_score)}% match
+                    </div>
+                  </div>
+
+                  <h3>{roommate.full_name}</h3>
+
+                  <p className="recommendation-location">
+                    {roommate.city || "Location not added"}
+                  </p>
+
+                  <p className="recommendation-occupation">
+                    {roommate.occupation || "Occupation not added"}
+                  </p>
+
+                  <div className="recommendation-budget">
+                    <span>Monthly budget</span>
+                    <strong>
+                      ₹{roommate.budget_min ?? "—"} – ₹
+                      {roommate.budget_max ?? "—"}
+                    </strong>
+                  </div>
+
+                  <button
+                    type="button"
+                    className="recommendation-view-button"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      navigate(`/roommates/${roommate.user_id}`);
+                    }}
+                  >
+                    View profile <ArrowRight size={15} />
+                  </button>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
+
         <section className="dashboard-section" id="discover">
           <div className="dashboard-section-heading">
             <div>
@@ -395,7 +514,6 @@ function Dashboard() {
           </div>
         </section>
 
-        {/* Recently Viewed Roommates */}
         <section className="dashboard-section">
           <div className="dashboard-section-heading">
             <div>
@@ -418,10 +536,7 @@ function Dashboard() {
 
           {recentLoading ? (
             <div className="dashboard-message">
-              <LoaderCircle
-                className="dashboard-spinner"
-                size={22}
-              />
+              <LoaderCircle className="dashboard-spinner" size={22} />
               Loading recently viewed roommates...
             </div>
           ) : recentError ? (
@@ -458,10 +573,7 @@ function Dashboard() {
                     navigate(`/roommates/${roommate.user_id}`)
                   }
                   onKeyDown={(event) => {
-                    if (
-                      event.key === "Enter" ||
-                      event.key === " "
-                    ) {
+                    if (event.key === "Enter" || event.key === " ") {
                       event.preventDefault();
                       navigate(`/roommates/${roommate.user_id}`);
                     }
@@ -483,23 +595,21 @@ function Dashboard() {
                   <div className="recently-viewed-info">
                     <h3>{roommate.full_name}</h3>
 
-                    <p>
-                      {roommate.city || "Location not added"}
-                    </p>
+                    <p>{roommate.city || "Location not added"}</p>
 
                     <span>
-                      {roommate.occupation ||
-                        "Occupation not added"}
+                      {roommate.occupation || "Occupation not added"}
                     </span>
 
                     <small>
                       <Clock3 size={12} />
-                      {new Date(
-                        roommate.viewed_at
-                      ).toLocaleDateString("en-IN", {
-                        day: "numeric",
-                        month: "short",
-                      })}
+                      {new Date(roommate.viewed_at).toLocaleDateString(
+                        "en-IN",
+                        {
+                          day: "numeric",
+                          month: "short",
+                        }
+                      )}
                     </small>
                   </div>
 

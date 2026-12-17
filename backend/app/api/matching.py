@@ -1,3 +1,5 @@
+from typing import Literal
+
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -13,9 +15,8 @@ from app.schemas.matching import (
     RoommateMatch,
 )
 from app.services.matching import calculate_compatibility
-from app.services.safety import is_blocked
-from typing import Literal
 from app.services.recently_viewed import record_profile_view
+from app.services.safety import is_blocked
 
 router = APIRouter(
     prefix="/api/matching",
@@ -204,6 +205,101 @@ def discover_roommates(
     return MatchingResponse(
         total_matches=len(matches),
         matches=matches,
+    )
+@router.get("/recommendations", response_model=MatchingResponse)
+def get_personalized_recommendations(
+    limit: int = Query(default=6, ge=1, le=20),
+    min_compatibility: float = Query(default=50, ge=0, le=100),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """
+    Return personalized roommate recommendations
+    ranked by lifestyle compatibility.
+    """
+
+    current_profile = (
+        db.query(LifestyleProfile)
+        .filter(LifestyleProfile.user_id == current_user.id)
+        .first()
+    )
+
+    if not current_profile:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Please create your lifestyle profile first.",
+        )
+
+    blocked_user_ids = (
+        db.query(UserBlock.blocked_id)
+        .filter(UserBlock.blocker_id == current_user.id)
+        .union(
+            db.query(UserBlock.blocker_id).filter(
+                UserBlock.blocked_id == current_user.id
+            )
+        )
+    )
+
+    candidates = (
+        db.query(User, LifestyleProfile)
+        .join(
+            LifestyleProfile,
+            LifestyleProfile.user_id == User.id,
+        )
+        .filter(
+            User.id != current_user.id,
+            User.is_active.is_(True),
+            User.id.notin_(blocked_user_ids),
+        )
+        .all()
+    )
+
+    recommendations = []
+
+    for candidate_user, candidate_profile in candidates:
+        result = calculate_compatibility(
+            current_profile,
+            candidate_profile,
+        )
+
+        score = result["compatibility_score"]
+
+        if score is None or score < min_compatibility:
+            continue
+
+        recommendations.append(
+            RoommateMatch(
+                user_id=candidate_user.id,
+                full_name=candidate_user.full_name,
+                profile_photo_url=candidate_user.profile_photo_url,
+                city=candidate_profile.city,
+                occupation=candidate_profile.occupation,
+                bio=candidate_profile.bio,
+                budget_min=candidate_profile.budget_min,
+                budget_max=candidate_profile.budget_max,
+                sleep_time=candidate_profile.sleep_time,
+                wake_time=candidate_profile.wake_time,
+                cleanliness_level=candidate_profile.cleanliness_level,
+                food_preference=candidate_profile.food_preference,
+                compatibility_score=score,
+                category_scores=result["category_scores"],
+                matched_factors=result["matched_factors"],
+                conflict_factors=result["conflict_factors"],
+                message=result["message"],
+                category_weights=result["category_weights"],
+            )
+        )
+
+    recommendations.sort(
+        key=lambda match: match.compatibility_score,
+        reverse=True,
+    )
+
+    recommendations = recommendations[:limit]
+
+    return MatchingResponse(
+        total_matches=len(recommendations),
+        matches=recommendations,
     )
 
 @router.get("/{user_id}", response_model=RoommateDetailResponse)
