@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { apiRequest } from "../services/api";
 import "./RoommateDetails.css";
 import CompatibilityBreakdown from "../components/CompatibilityBreakdown";
+import CompatibilityInsights from "../components/CompatibilityInsights";
 
 const factorLabels = {
   sleep: "Sleep Schedule",
@@ -461,6 +462,11 @@ function RoommateDetails() {
             score={roommate.compatibility_score}
             categoryScores={roommate.category_scores}
             categoryWeights={roommate.category_weights}
+          />
+
+          <CompatibilityInsights
+            categoryScores={roommate.category_scores}
+            conflictFactors={roommate.conflict_factors}
           />
 
           <div className="details-factors">
