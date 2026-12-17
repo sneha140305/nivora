@@ -17,7 +17,9 @@ class UserResponse(BaseModel):
     full_name: str
     email: EmailStr
     is_active: bool
+    email_verified: bool
     profile_photo_url: str | None = None
+
     model_config = ConfigDict(from_attributes=True)
 
 
