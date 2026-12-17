@@ -25,7 +25,9 @@ from app.models import (  # noqa: F401
     Notification,
     User,
     UserFavorite,
+    RecentlyViewed
 )
+from app.api.recently_viewed import router as recently_viewed_router
 
 # Create database tables
 Base.metadata.create_all(bind=engine)
@@ -61,6 +63,7 @@ app.include_router(presence_router)
 app.include_router(typing_router)
 app.include_router(favorites_router)
 app.include_router(websocket_router)
+app.include_router(recently_viewed_router)
 
 @app.get("/")
 def home():

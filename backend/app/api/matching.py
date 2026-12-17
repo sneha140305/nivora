@@ -15,6 +15,7 @@ from app.schemas.matching import (
 from app.services.matching import calculate_compatibility
 from app.services.safety import is_blocked
 from typing import Literal
+from app.services.recently_viewed import record_profile_view
 
 router = APIRouter(
     prefix="/api/matching",
@@ -266,6 +267,12 @@ def get_roommate_details(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Insufficient information to calculate compatibility.",
         )
+
+    record_profile_view(
+        db,
+        current_user.id,
+        roommate.id,
+    )
 
     return RoommateDetailResponse(
         user_id=roommate.id,

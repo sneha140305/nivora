@@ -16,6 +16,9 @@ import {
   MessageCircle,
   Bell,
   ShieldBan,
+  Eye,
+  Trash2,
+  Clock3,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
@@ -32,6 +35,11 @@ function Dashboard() {
   const [loading, setLoading] = useState(true);
   const [profileError, setProfileError] = useState("");
   const [unreadCount, setUnreadCount] = useState(0);
+
+  const [recentlyViewed, setRecentlyViewed] = useState([]);
+  const [recentLoading, setRecentLoading] = useState(true);
+  const [recentError, setRecentError] = useState("");
+  const [clearingHistory, setClearingHistory] = useState(false);
 
   // Fetch lifestyle profile
   useEffect(() => {
@@ -72,9 +80,49 @@ function Dashboard() {
     };
   }, []);
 
+  // Fetch recently viewed roommates
+  useEffect(() => {
+    const fetchRecentlyViewed = async () => {
+      try {
+        const data = await apiRequest("/api/recently-viewed/");
+        setRecentlyViewed(data);
+      } catch (error) {
+        setRecentError(error.message);
+      } finally {
+        setRecentLoading(false);
+      }
+    };
+
+    fetchRecentlyViewed();
+  }, []);
+
   const handleLogout = () => {
     logout();
     navigate("/login", { replace: true });
+  };
+
+  // Clear recently viewed history
+  const handleClearHistory = async () => {
+    const confirmed = window.confirm(
+      "Are you sure you want to clear your recently viewed history?"
+    );
+
+    if (!confirmed) return;
+
+    try {
+      setClearingHistory(true);
+      setRecentError("");
+
+      await apiRequest("/api/recently-viewed/", {
+        method: "DELETE",
+      });
+
+      setRecentlyViewed([]);
+    } catch (error) {
+      setRecentError(error.message);
+    } finally {
+      setClearingHistory(false);
+    }
   };
 
   const lifestyleItems = [
@@ -162,6 +210,7 @@ function Dashboard() {
               </span>
             )}
           </button>
+
           <button
             type="button"
             className="sidebar-link"
@@ -247,6 +296,7 @@ function Dashboard() {
           </div>
         </section>
 
+        {/* Lifestyle Profile */}
         <section className="dashboard-section" id="profile">
           <div className="dashboard-section-heading">
             <div>
@@ -313,6 +363,7 @@ function Dashboard() {
           )}
         </section>
 
+        {/* Discover Roommates */}
         <section className="dashboard-section" id="discover">
           <div className="dashboard-section-heading">
             <div>
@@ -342,6 +393,124 @@ function Dashboard() {
               Discover matches <ArrowRight size={17} />
             </button>
           </div>
+        </section>
+
+        {/* Recently Viewed Roommates */}
+        <section className="dashboard-section">
+          <div className="dashboard-section-heading">
+            <div>
+              <span>YOUR ACTIVITY</span>
+              <h2>Recently viewed</h2>
+            </div>
+
+            {recentlyViewed.length > 0 && (
+              <button
+                type="button"
+                className="dashboard-text-button"
+                onClick={handleClearHistory}
+                disabled={clearingHistory}
+              >
+                <Trash2 size={15} />
+                {clearingHistory ? "Clearing..." : "Clear history"}
+              </button>
+            )}
+          </div>
+
+          {recentLoading ? (
+            <div className="dashboard-message">
+              <LoaderCircle
+                className="dashboard-spinner"
+                size={22}
+              />
+              Loading recently viewed roommates...
+            </div>
+          ) : recentError ? (
+            <div className="recently-viewed-empty">
+              <p>{recentError}</p>
+            </div>
+          ) : recentlyViewed.length === 0 ? (
+            <div className="recently-viewed-empty">
+              <div className="recently-viewed-empty-icon">
+                <Eye size={27} />
+              </div>
+
+              <h3>No recently viewed profiles</h3>
+
+              <p>
+                Roommate profiles you visit will appear here,
+                so you can easily find them again.
+              </p>
+
+              <button
+                className="dashboard-primary-button"
+                onClick={() => navigate("/discover")}
+              >
+                Explore roommates <ArrowRight size={16} />
+              </button>
+            </div>
+          ) : (
+            <div className="recently-viewed-grid">
+              {recentlyViewed.map((roommate) => (
+                <article
+                  className="recently-viewed-card"
+                  key={roommate.user_id}
+                  onClick={() =>
+                    navigate(`/roommates/${roommate.user_id}`)
+                  }
+                  onKeyDown={(event) => {
+                    if (
+                      event.key === "Enter" ||
+                      event.key === " "
+                    ) {
+                      event.preventDefault();
+                      navigate(`/roommates/${roommate.user_id}`);
+                    }
+                  }}
+                  role="button"
+                  tabIndex={0}
+                >
+                  <div className="recently-viewed-avatar">
+                    {roommate.profile_photo_url ? (
+                      <img
+                        src={roommate.profile_photo_url}
+                        alt={roommate.full_name}
+                      />
+                    ) : (
+                      roommate.full_name?.charAt(0)?.toUpperCase()
+                    )}
+                  </div>
+
+                  <div className="recently-viewed-info">
+                    <h3>{roommate.full_name}</h3>
+
+                    <p>
+                      {roommate.city || "Location not added"}
+                    </p>
+
+                    <span>
+                      {roommate.occupation ||
+                        "Occupation not added"}
+                    </span>
+
+                    <small>
+                      <Clock3 size={12} />
+                      {new Date(
+                        roommate.viewed_at
+                      ).toLocaleDateString("en-IN", {
+                        day: "numeric",
+                        month: "short",
+                      })}
+                    </small>
+                  </div>
+
+                  <ArrowRight
+                    className="recently-viewed-arrow"
+                    size={19}
+                  />
+                </article>
+              ))}
+            </div>
+          )}
         </section>
 
         <footer className="dashboard-footer">
