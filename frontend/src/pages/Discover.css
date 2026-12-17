@@ -472,3 +472,108 @@
   height: 100%;
   font-weight: 600;
 }
+
+.compare-select-button {
+  padding: 10px 16px;
+  border: 1px solid #47745d;
+  border-radius: 8px;
+  background: white;
+  color: #47745d;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.compare-select-button:hover,
+.compare-select-button.selected {
+  background: #47745d;
+  color: white;
+}
+
+.comparison-floating-bar {
+  position: fixed;
+  z-index: 1000;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(850px, calc(100% - 30px));
+  padding: 16px 20px;
+  border: 1px solid #dce9df;
+  border-radius: 14px;
+  background: white;
+  box-shadow: 0 8px 35px rgba(0, 0, 0, 0.14);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+}
+
+.comparison-floating-info {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.comparison-floating-info strong {
+  color: #365c48;
+}
+
+.comparison-floating-info span,
+.comparison-message {
+  color: #737b75;
+  font-size: 13px;
+}
+
+.comparison-message {
+  color: #b35c45;
+}
+
+.comparison-floating-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.comparison-clear-button,
+.comparison-now-button {
+  padding: 11px 16px;
+  border-radius: 8px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.comparison-clear-button {
+  border: 1px solid #dce2dc;
+  background: white;
+  color: #53675a;
+}
+
+.comparison-now-button {
+  border: none;
+  background: #47745d;
+  color: white;
+}
+
+.comparison-now-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+@media (max-width: 600px) {
+  .comparison-floating-bar {
+    bottom: 10px;
+    padding: 13px;
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .comparison-floating-actions {
+    width: 100%;
+  }
+
+  .comparison-floating-actions button {
+    flex: 1;
+  }
+}

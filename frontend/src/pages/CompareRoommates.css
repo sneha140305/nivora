@@ -1,0 +1,340 @@
+.compare-page {
+  min-height: 100vh;
+  padding: 40px 5%;
+  background: #f8f8f6;
+  color: #252a27;
+}
+
+.compare-header {
+  max-width: 900px;
+  margin: 25px auto 30px;
+  text-align: center;
+}
+
+.compare-back-link {
+  display: inline-block;
+  color: #47745d;
+  text-decoration: none;
+  font-weight: 600;
+  margin-bottom: 30px;
+}
+
+.compare-eyebrow {
+  color: #638a70;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 2px;
+}
+
+.compare-header h1 {
+  margin: 10px 0;
+  font-size: clamp(30px, 5vw, 44px);
+}
+
+.compare-header > p:last-child,
+.category-comparison > p {
+  color: #737b75;
+  line-height: 1.6;
+}
+
+.comparison-notice {
+  max-width: 1100px;
+  margin: 0 auto 24px;
+  padding: 15px 18px;
+  border: 1px solid #dce9df;
+  border-radius: 12px;
+  background: #eef5ef;
+  color: #46624e;
+  line-height: 1.6;
+  font-size: 14px;
+}
+
+.comparison-grid {
+  max-width: 1100px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: 180px repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  align-items: stretch;
+}
+
+.comparison-label-column,
+.comparison-roommate {
+  min-width: 0;
+  border: 1px solid #e8eae6;
+  border-radius: 16px;
+  background: #fff;
+  overflow: hidden;
+}
+
+.comparison-label-heading,
+.comparison-label-score,
+.comparison-label,
+.comparison-value {
+  min-height: 58px;
+  padding: 16px 12px;
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid #edf0ec;
+  font-size: 13px;
+}
+
+.comparison-label-heading {
+  height: 220px;
+  align-items: flex-end;
+  font-weight: 700;
+  color: #53675a;
+}
+
+.comparison-label-score {
+  min-height: 110px;
+  font-weight: 700;
+  color: #47745d;
+}
+
+.comparison-label {
+  font-weight: 600;
+  color: #68716a;
+}
+
+.comparison-roommate {
+  position: relative;
+  padding-bottom: 18px;
+}
+
+.comparison-profile {
+  height: 220px;
+  padding: 20px 12px;
+  text-align: center;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.comparison-avatar {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  object-fit: cover;
+  margin-bottom: 10px;
+}
+
+.comparison-avatar-placeholder {
+  display: grid;
+  place-items: center;
+  background: #e7efe8;
+  color: #47745d;
+  font-size: 25px;
+  font-weight: 700;
+}
+
+.comparison-profile h2 {
+  margin: 4px 0;
+  font-size: 17px;
+}
+
+.comparison-profile p,
+.comparison-city {
+  margin: 3px 0;
+  color: #7a827c;
+  font-size: 12px;
+}
+
+.comparison-score {
+  min-height: 110px;
+  padding: 14px 8px;
+  border-top: 1px solid #edf0ec;
+  border-bottom: 1px solid #edf0ec;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.highest-score {
+  background: #eff6ef;
+}
+
+.score-number {
+  color: #47745d;
+  font-size: 29px;
+  font-weight: 800;
+}
+
+.score-caption {
+  color: #778078;
+  font-size: 11px;
+  text-align: center;
+}
+
+.best-match-label {
+  color: #47745d;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.comparison-value {
+  min-height: 58px;
+  justify-content: center;
+  text-align: center;
+  color: #424a44;
+  overflow-wrap: anywhere;
+}
+
+.comparison-bio {
+  min-height: 100px;
+  align-items: flex-start;
+  line-height: 1.5;
+}
+
+.mobile-field-label {
+  display: none;
+}
+
+.comparison-position {
+  display: none;
+}
+
+.comparison-profile-link {
+  display: block;
+  width: fit-content;
+  margin: 18px auto 0;
+  padding: 10px 16px;
+  border-radius: 8px;
+  background: #47745d;
+  color: white;
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.comparison-profile-link:hover,
+.compare-back-button:hover {
+  background: #365c48;
+}
+
+.category-comparison {
+  max-width: 1100px;
+  margin: 35px auto 0;
+  padding: 25px;
+  border: 1px solid #e8eae6;
+  border-radius: 16px;
+  background: white;
+}
+
+.category-comparison h2 {
+  margin: 0;
+  font-size: 21px;
+}
+
+.category-comparison-row {
+  display: grid;
+  grid-template-columns: 1fr 100px 100px;
+  gap: 15px;
+  padding: 15px 5px;
+  border-bottom: 1px solid #edf0ec;
+  font-size: 14px;
+}
+
+.category-comparison-row:last-child {
+  border-bottom: none;
+}
+
+.category-comparison-row strong {
+  text-align: center;
+  color: #47745d;
+}
+
+.compare-footer {
+  display: flex;
+  justify-content: center;
+  margin: 30px 0;
+}
+
+.compare-back-button {
+  display: inline-block;
+  padding: 12px 20px;
+  border-radius: 9px;
+  background: #47745d;
+  color: white;
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.compare-status {
+  max-width: 500px;
+  margin: 100px auto;
+  padding: 35px;
+  border-radius: 16px;
+  background: white;
+  text-align: center;
+  line-height: 1.6;
+}
+
+.compare-error {
+  border: 1px solid #f0d9d9;
+}
+
+.compare-error p {
+  color: #777;
+}
+
+@media (max-width: 760px) {
+  .compare-page {
+    padding: 25px 14px;
+  }
+
+  .comparison-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .comparison-label-column {
+    display: none;
+  }
+
+  .comparison-profile {
+    height: 200px;
+  }
+
+  .comparison-value {
+    min-height: 75px;
+    padding: 12px 8px;
+    flex-direction: column;
+    gap: 5px;
+    font-size: 12px;
+  }
+
+  .mobile-field-label {
+    display: block;
+    color: #819087;
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+  }
+
+  .comparison-bio {
+    min-height: 120px;
+  }
+
+  .comparison-position {
+    display: block;
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    color: #8a938c;
+    font-size: 10px;
+  }
+
+  .category-comparison {
+    padding: 18px 12px;
+  }
+
+  .category-comparison-row {
+    grid-template-columns: 1fr 55px 55px;
+    gap: 7px;
+    font-size: 11px;
+  }
+}

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { apiRequest } from "../services/api";
 import "./Discover.css";
 import "./DiscoverFilters.css";
@@ -70,6 +70,8 @@ const filterOptions = {
 };
 
 function Discover() {
+  const navigate = useNavigate();
+
   const [matches, setMatches] = useState([]);
   const [totalMatches, setTotalMatches] = useState(0);
   const [city, setCity] = useState("");
@@ -85,6 +87,10 @@ function Discover() {
   const [favoriteIds, setFavoriteIds] = useState([]);
   const [favoriteBusyId, setFavoriteBusyId] = useState(null);
   const [favoriteMessages, setFavoriteMessages] = useState({});
+
+  // Roommate comparison state
+  const [selectedForComparison, setSelectedForComparison] = useState([]);
+  const [comparisonMessage, setComparisonMessage] = useState("");
 
   const fetchMatches = useCallback(async (selectedCity, selectedFilters) => {
     setLoading(true);
@@ -291,6 +297,43 @@ function Discover() {
     } finally {
       setFavoriteBusyId(null);
     }
+  };
+
+  // Add or remove a roommate from comparison
+  const handleToggleComparison = (match) => {
+    const userId = Number(match.user_id);
+
+    if (selectedForComparison.includes(userId)) {
+      setSelectedForComparison((previous) =>
+        previous.filter((id) => id !== userId)
+      );
+      setComparisonMessage("");
+      return;
+    }
+
+    if (selectedForComparison.length >= 2) {
+      setComparisonMessage(
+        "You can compare up to two roommates. Remove one to choose another."
+      );
+      return;
+    }
+
+    setSelectedForComparison((previous) => [...previous, userId]);
+    setComparisonMessage("");
+  };
+
+  // Navigate to the comparison page
+  const handleCompareNow = () => {
+    if (selectedForComparison.length !== 2) return;
+
+    navigate(
+      `/compare?first=${selectedForComparison[0]}&second=${selectedForComparison[1]}`
+    );
+  };
+
+  const handleClearComparison = () => {
+    setSelectedForComparison([]);
+    setComparisonMessage("");
   };
 
   const updateFilter = (key, value) => {
@@ -626,155 +669,221 @@ function Discover() {
 
           {!loading && !error && filteredMatches.length > 0 && (
             <div className="roommate-grid">
-              {filteredMatches.map((match) => (
-                <article className="roommate-card" key={match.user_id}>
-                  <div className="roommate-card-top">
-                    <div className="roommate-avatar">
-                      {match.profile_photo_url ? (
-                        <img
-                          src={match.profile_photo_url}
-                          alt={`${match.full_name}'s profile`}
-                        />
-                      ) : (
-                        <span>
-                          {(match.full_name || "Roommate")
-                            .split(" ")
-                            .filter(Boolean)
-                            .slice(0, 2)
-                            .map((part) => part[0].toUpperCase())
-                            .join("")}
-                        </span>
+              {filteredMatches.map((match) => {
+                const isSelected = selectedForComparison.includes(
+                  Number(match.user_id)
+                );
+
+                return (
+                  <article className="roommate-card" key={match.user_id}>
+                    <div className="roommate-card-top">
+                      <div className="roommate-avatar">
+                        {match.profile_photo_url ? (
+                          <img
+                            src={match.profile_photo_url}
+                            alt={`${match.full_name}'s profile`}
+                          />
+                        ) : (
+                          <span>
+                            {(match.full_name || "Roommate")
+                              .split(" ")
+                              .filter(Boolean)
+                              .slice(0, 2)
+                              .map((part) => part[0].toUpperCase())
+                              .join("")}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="roommate-identity">
+                        <h3>{match.full_name}</h3>
+                        <p>
+                          {match.occupation || "Occupation not specified"}
+                        </p>
+                      </div>
+
+                      <div className="compatibility-score">
+                        <strong>
+                          {Math.round(match.compatibility_score)}%
+                        </strong>
+                        <span>Match</span>
+                      </div>
+                    </div>
+
+                    <div className="roommate-location">
+                      <span>⌖</span>
+                      {match.city || "City not specified"}
+                    </div>
+
+                    {match.bio && (
+                      <p className="roommate-bio">{match.bio}</p>
+                    )}
+
+                    <div className="roommate-details">
+                      {match.budget_min != null &&
+                        match.budget_max != null && (
+                          <div>
+                            <span>Monthly Budget</span>
+                            <strong>
+                              ₹{match.budget_min.toLocaleString("en-IN")} – ₹
+                              {match.budget_max.toLocaleString("en-IN")}
+                            </strong>
+                          </div>
+                        )}
+
+                      {match.sleep_time && (
+                        <div>
+                          <span>Sleep Time</span>
+                          <strong>{match.sleep_time}</strong>
+                        </div>
                       )}
                     </div>
 
-                    <div className="roommate-identity">
-                      <h3>{match.full_name}</h3>
-                      <p>
-                        {match.occupation || "Occupation not specified"}
-                      </p>
-                    </div>
+                    <p className="match-message">{match.message}</p>
 
-                    <div className="compatibility-score">
-                      <strong>
-                        {Math.round(match.compatibility_score)}%
-                      </strong>
-                      <span>Match</span>
-                    </div>
-                  </div>
+                    <details className="compatibility-breakdown">
+                      <summary>View compatibility breakdown</summary>
+                      <div className="breakdown-content">
+                        <CompatibilityBreakdown
+                          score={match.compatibility_score}
+                          categoryScores={match.category_scores}
+                          categoryWeights={match.category_weights}
+                          compact
+                        />
+                      </div>
+                    </details>
 
-                  <div className="roommate-location">
-                    <span>⌖</span>
-                    {match.city || "City not specified"}
-                  </div>
-
-                  {match.bio && (
-                    <p className="roommate-bio">{match.bio}</p>
-                  )}
-
-                  <div className="roommate-details">
-                    {match.budget_min != null && match.budget_max != null && (
-                      <div>
-                        <span>Monthly Budget</span>
-                        <strong>
-                          ₹{match.budget_min.toLocaleString("en-IN")} – ₹
-                          {match.budget_max.toLocaleString("en-IN")}
-                        </strong>
+                    {match.matched_factors?.length > 0 && (
+                      <div className="factor-group">
+                        <h4>Things in common</h4>
+                        <div className="factor-tags">
+                          {match.matched_factors.map((factor) => (
+                            <span className="match-tag" key={factor}>
+                              ✓ {factorLabels[factor] || factor}
+                            </span>
+                          ))}
+                        </div>
                       </div>
                     )}
 
-                    {match.sleep_time && (
-                      <div>
-                        <span>Sleep Time</span>
-                        <strong>{match.sleep_time}</strong>
+                    {match.conflict_factors?.length > 0 && (
+                      <div className="factor-group">
+                        <h4>Potential differences</h4>
+                        <div className="factor-tags">
+                          {match.conflict_factors.map((factor) => (
+                            <span className="conflict-tag" key={factor}>
+                              {factorLabels[factor] || factor}
+                            </span>
+                          ))}
+                        </div>
                       </div>
                     )}
-                  </div>
 
-                  <p className="match-message">{match.message}</p>
+                    <div className="quick-connect-section">
+                      <button
+                        type="button"
+                        className={`favorite-toggle-button ${
+                          favoriteIds.includes(Number(match.user_id))
+                            ? "saved"
+                            : ""
+                        }`}
+                        onClick={() => handleFavoriteToggle(match.user_id)}
+                        disabled={favoriteBusyId === match.user_id}
+                      >
+                        {favoriteBusyId === match.user_id
+                          ? "Saving..."
+                          : favoriteIds.includes(Number(match.user_id))
+                            ? "♥ Saved"
+                            : "♡ Save Roommate"}
+                      </button>
 
-                  <details className="compatibility-breakdown">
-                    <summary>View compatibility breakdown</summary>
-                    <div className="breakdown-content">
-                      <CompatibilityBreakdown
-                        score={match.compatibility_score}
-                        categoryScores={match.category_scores}
-                        categoryWeights={match.category_weights}
-                        compact
-                      />
+                      {favoriteMessages[match.user_id] && (
+                        <p className="favorite-inline-message">
+                          {favoriteMessages[match.user_id]}
+                        </p>
+                      )}
+
+                      {renderConnectionButton(match.user_id)}
+
+                      {connectionMessages[match.user_id] && (
+                        <p className="quick-connect-message">
+                          {connectionMessages[match.user_id]}
+                        </p>
+                      )}
                     </div>
-                  </details>
 
-                  {match.matched_factors?.length > 0 && (
-                    <div className="factor-group">
-                      <h4>Things in common</h4>
-                      <div className="factor-tags">
-                        {match.matched_factors.map((factor) => (
-                          <span className="match-tag" key={factor}>
-                            ✓ {factorLabels[factor] || factor}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  )}
+                    <Link
+                      to={`/roommates/${match.user_id}`}
+                      className="discover-action"
+                    >
+                      View Full Profile →
+                    </Link>
 
-                  {match.conflict_factors?.length > 0 && (
-                    <div className="factor-group">
-                      <h4>Potential differences</h4>
-                      <div className="factor-tags">
-                        {match.conflict_factors.map((factor) => (
-                          <span className="conflict-tag" key={factor}>
-                            {factorLabels[factor] || factor}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  <div className="quick-connect-section">
                     <button
                       type="button"
-                      className={`favorite-toggle-button ${
-                        favoriteIds.includes(Number(match.user_id))
-                          ? "saved"
-                          : ""
+                      className={`compare-select-button ${
+                        isSelected ? "selected" : ""
                       }`}
-                      onClick={() => handleFavoriteToggle(match.user_id)}
-                      disabled={favoriteBusyId === match.user_id}
+                      onClick={() => handleToggleComparison(match)}
+                      aria-pressed={isSelected}
                     >
-                      {favoriteBusyId === match.user_id
-                        ? "Saving..."
-                        : favoriteIds.includes(Number(match.user_id))
-                          ? "♥ Saved"
-                          : "♡ Save Roommate"}
+                      {isSelected ? "✓ Selected for Comparison" : "+ Compare"}
                     </button>
-
-                    {favoriteMessages[match.user_id] && (
-                      <p className="favorite-inline-message">
-                        {favoriteMessages[match.user_id]}
-                      </p>
-                    )}
-
-                    {renderConnectionButton(match.user_id)}
-
-                    {connectionMessages[match.user_id] && (
-                      <p className="quick-connect-message">
-                        {connectionMessages[match.user_id]}
-                      </p>
-                    )}
-                  </div>
-
-                  <Link
-                    to={`/roommates/${match.user_id}`}
-                    className="discover-action"
-                  >
-                    View Full Profile →
-                  </Link>
-                </article>
-              ))}
+                  </article>
+                );
+              })}
             </div>
           )}
         </section>
       </main>
+
+      {/* Floating roommate comparison bar */}
+      {selectedForComparison.length > 0 && (
+        <div className="comparison-floating-bar">
+          <div className="comparison-floating-info">
+            <strong>
+              {selectedForComparison.length} of 2 roommates selected
+            </strong>
+
+            <span>
+              {selectedForComparison
+                .map((id) => {
+                  const roommate = matches.find(
+                    (match) => Number(match.user_id) === id
+                  );
+
+                  return roommate?.full_name || "Selected roommate";
+                })
+                .join(" vs ")}
+            </span>
+
+            {comparisonMessage && (
+              <small className="comparison-message">
+                {comparisonMessage}
+              </small>
+            )}
+          </div>
+
+          <div className="comparison-floating-actions">
+            <button
+              type="button"
+              onClick={handleClearComparison}
+              className="comparison-clear-button"
+            >
+              Clear
+            </button>
+
+            <button
+              type="button"
+              onClick={handleCompareNow}
+              disabled={selectedForComparison.length !== 2}
+              className="comparison-now-button"
+            >
+              Compare Now →
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

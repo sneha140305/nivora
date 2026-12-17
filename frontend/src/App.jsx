@@ -16,6 +16,7 @@ import BlockedUsers from "./pages/BlockedUsers";
 import Favorites from "./pages/Favorites";
 import ForgotPassword from "./pages/ForgotPassword";
 import ResetPassword from "./pages/ResetPassword";
+import CompareRoommates from "./pages/CompareRoommates";
 
 function ProtectedRoute({ children }) {
   const { isAuthenticated, loading } = useAuth();
@@ -85,6 +86,15 @@ function AppRoutes() {
         element={
           <ProtectedRoute>
             <Discover />
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/compare"
+        element={
+          <ProtectedRoute>
+            <CompareRoommates />
           </ProtectedRoute>
         }
       />
