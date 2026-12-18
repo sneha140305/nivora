@@ -19,6 +19,9 @@ import {
   Eye,
   Trash2,
   Clock3,
+  BadgeCheck,
+  CheckCircle2,
+  Circle,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
@@ -36,13 +39,17 @@ function Dashboard() {
   const [profileError, setProfileError] = useState("");
   const [unreadCount, setUnreadCount] = useState(0);
 
+  const [accountDetails, setAccountDetails] = useState(null);
+  const [accountLoading, setAccountLoading] = useState(true);
+
   const [recentlyViewed, setRecentlyViewed] = useState([]);
   const [recentLoading, setRecentLoading] = useState(true);
   const [recentError, setRecentError] = useState("");
   const [clearingHistory, setClearingHistory] = useState(false);
 
   const [recommendations, setRecommendations] = useState([]);
-  const [recommendationsLoading, setRecommendationsLoading] = useState(true);
+  const [recommendationsLoading, setRecommendationsLoading] =
+    useState(true);
   const [recommendationsError, setRecommendationsError] = useState("");
 
   useEffect(() => {
@@ -58,6 +65,21 @@ function Dashboard() {
     };
 
     fetchProfile();
+  }, []);
+
+  useEffect(() => {
+    const fetchAccountDetails = async () => {
+      try {
+        const data = await apiRequest("/api/auth/me");
+        setAccountDetails(data);
+      } catch {
+        // Keep the dashboard usable if account details cannot be loaded.
+      } finally {
+        setAccountLoading(false);
+      }
+    };
+
+    fetchAccountDetails();
   }, []);
 
   useEffect(() => {
@@ -161,6 +183,88 @@ function Dashboard() {
       icon: Heart,
     },
   ];
+
+  // Profile completion checklist
+  const completionFields = [
+    {
+      label: "Profile photo",
+      completed: Boolean(
+        accountDetails?.profile_photo_url || user?.profile_photo_url
+      ),
+    },
+    {
+      label: "City",
+      completed: Boolean(profile?.city?.trim()),
+    },
+    {
+      label: "Occupation",
+      completed: Boolean(profile?.occupation),
+    },
+    {
+      label: "Bio",
+      completed: Boolean(profile?.bio?.trim()),
+    },
+    {
+      label: "Monthly budget",
+      completed:
+        profile?.budget_min !== null &&
+        profile?.budget_min !== undefined &&
+        profile?.budget_max !== null &&
+        profile?.budget_max !== undefined,
+    },
+    {
+      label: "Sleep schedule",
+      completed: Boolean(profile?.sleep_time),
+    },
+    {
+      label: "Wake-up time",
+      completed: Boolean(profile?.wake_time),
+    },
+    {
+      label: "Work schedule",
+      completed: Boolean(profile?.work_schedule),
+    },
+    {
+      label: "Cleanliness preference",
+      completed: Boolean(profile?.cleanliness_level),
+    },
+    {
+      label: "Noise tolerance",
+      completed: Boolean(profile?.noise_tolerance),
+    },
+    {
+      label: "Food preference",
+      completed: Boolean(profile?.food_preference),
+    },
+    {
+      label: "Social level",
+      completed: Boolean(profile?.social_level),
+    },
+    {
+      label: "Guest frequency",
+      completed: Boolean(profile?.guest_frequency),
+    },
+    {
+      label: "Pet preference",
+      completed:
+        profile?.pets_allowed !== null &&
+        profile?.pets_allowed !== undefined,
+    },
+  ];
+
+  const completedFields = completionFields.filter(
+    (field) => field.completed
+  ).length;
+
+  const completionPercentage = Math.round(
+    (completedFields / completionFields.length) * 100
+  );
+
+  const missingFields = completionFields.filter(
+    (field) => !field.completed
+  );
+
+  const emailVerified = accountDetails?.email_verified;
 
   return (
     <div className="dashboard-layout">
@@ -307,6 +411,104 @@ function Dashboard() {
 
           <div className="banner-icon">
             <Heart size={65} />
+          </div>
+        </section>
+
+        {/* Profile Completion and Email Verification */}
+        <section className="profile-progress-card">
+          <div className="profile-progress-header">
+            <div>
+              <span className="dashboard-eyebrow">
+                PROFILE COMPLETENESS
+              </span>
+
+              <h2>Build your NIVORA profile</h2>
+
+              <p>
+                A complete profile helps us find roommates who match
+                your lifestyle.
+              </p>
+            </div>
+
+            <div className="profile-progress-percentage">
+              {completionPercentage}%
+            </div>
+          </div>
+
+          <div
+            className="profile-progress-track"
+            role="progressbar"
+            aria-valuenow={completionPercentage}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-label="Profile completion"
+          >
+            <div
+              className="profile-progress-fill"
+              style={{ width: `${completionPercentage}%` }}
+            />
+          </div>
+
+          <p className="profile-progress-count">
+            {completedFields} of {completionFields.length} profile
+            details completed
+          </p>
+
+          {missingFields.length > 0 ? (
+            <div className="profile-missing-fields">
+              <h3>Complete these details</h3>
+
+              <div className="profile-missing-list">
+                {missingFields.map((field) => (
+                  <div
+                    className="profile-missing-item"
+                    key={field.label}
+                  >
+                    <Circle size={16} />
+                    <span>{field.label}</span>
+                  </div>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                className="dashboard-primary-button"
+                onClick={() => navigate("/profile")}
+              >
+                Complete profile <ArrowRight size={16} />
+              </button>
+            </div>
+          ) : (
+            <div className="profile-complete-message">
+              <CheckCircle2 size={20} />
+              <span>
+                Your lifestyle profile is complete. Great job!
+              </span>
+            </div>
+          )}
+
+          <div className="profile-verification-status">
+            {accountLoading ? (
+              <div className="verification-pending">
+                <LoaderCircle size={18} className="dashboard-spinner" />
+                Checking email verification...
+              </div>
+            ) : emailVerified === true ? (
+              <div className="verification-verified">
+                <BadgeCheck size={19} />
+                <span>Email address verified</span>
+              </div>
+            ) : emailVerified === false ? (
+              <div className="verification-unverified">
+                <Circle size={18} />
+                <span>Email address not verified</span>
+              </div>
+            ) : (
+              <div className="verification-pending">
+                <Circle size={18} />
+                <span>Email verification status unavailable</span>
+              </div>
+            )}
           </div>
         </section>
 
