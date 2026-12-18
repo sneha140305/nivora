@@ -511,3 +511,187 @@
   margin-left: auto;
   opacity: 0.5;
 }
+/* Profile Completion */
+
+.profile-completion-card,
+.profile-verification-card {
+  background: white;
+  border: 1px solid #eeefeb;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+}
+
+.profile-completion-card {
+  padding: 28px 30px;
+  margin-bottom: 22px;
+}
+
+.profile-completion-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+}
+
+.profile-completion-header > div:first-child > span {
+  color: var(--color-muted);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+}
+
+.profile-completion-header h2 {
+  color: var(--color-text);
+  font-size: 20px;
+  margin: 8px 0;
+}
+
+.profile-completion-header p {
+  color: var(--color-muted);
+  font-size: 13px;
+  line-height: 1.6;
+  margin: 0;
+}
+
+.profile-completion-score {
+  color: var(--color-primary);
+  font-size: 32px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.profile-completion-track {
+  height: 10px;
+  margin-top: 24px;
+  overflow: hidden;
+  border-radius: 20px;
+  background: #edf0eb;
+}
+
+.profile-completion-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-primary);
+  transition: width 0.3s ease;
+}
+
+.profile-completion-count {
+  margin: 10px 0 20px;
+  color: var(--color-muted);
+  font-size: 12px;
+}
+
+.profile-completion-missing h3 {
+  color: var(--color-text);
+  font-size: 14px;
+  margin-bottom: 13px;
+}
+
+.profile-completion-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.profile-completion-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--color-muted);
+  font-size: 12px;
+}
+
+.profile-completion-item svg {
+  color: #c18b52;
+  flex-shrink: 0;
+}
+
+.profile-completion-success {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 13px;
+  border-radius: 9px;
+  background: #edf8f0;
+  color: #236342;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* Email Verification */
+
+.profile-verification-card {
+  display: flex;
+  align-items: center;
+  gap: 17px;
+  padding: 22px 25px;
+  margin-bottom: 24px;
+}
+
+.profile-verification-icon {
+  width: 48px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border-radius: 12px;
+  background: #edf3ef;
+  color: var(--color-primary);
+}
+
+.profile-verification-content h3 {
+  color: var(--color-text);
+  font-size: 15px;
+  margin: 0 0 5px;
+}
+
+.profile-verification-content p {
+  color: var(--color-muted);
+  font-size: 12px;
+  margin: 0 0 8px;
+}
+
+.verification-success,
+.verification-warning,
+.verification-pending {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.verification-success {
+  color: #23804c;
+}
+
+.verification-warning {
+  color: #b7791f;
+}
+
+.verification-pending {
+  color: var(--color-muted);
+}
+
+@media (max-width: 600px) {
+  .profile-completion-card {
+    padding: 22px 18px;
+  }
+
+  .profile-completion-header {
+    align-items: flex-start;
+  }
+
+  .profile-completion-score {
+    font-size: 26px;
+  }
+
+  .profile-completion-list {
+    grid-template-columns: 1fr;
+  }
+
+  .profile-verification-card {
+    padding: 18px;
+  }
+}

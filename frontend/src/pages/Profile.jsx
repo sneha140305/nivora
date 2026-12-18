@@ -11,10 +11,9 @@ import {
   CheckCircle,
   Camera,
   Trash2,
-  Pencil,
-  X,
-  Mail,
-  LockKeyhole,
+  BadgeCheck,
+  Circle,
+  CheckCircle2,
 } from "lucide-react";
 import { useAuth } from "../context/useAuth";
 import { apiRequest } from "../services/api";
@@ -39,34 +38,21 @@ const initialForm = {
 
 function Profile() {
   const navigate = useNavigate();
-  const { user, setUser, logout } = useAuth();
+  const { user, setUser } = useAuth();
   const photoInputRef = useRef(null);
 
   const [photoUploading, setPhotoUploading] = useState(false);
   const [form, setForm] = useState(initialForm);
-
-  const [accountForm, setAccountForm] = useState({
-    full_name: user?.full_name || "",
-    email: user?.email || "",
-  });
-
-  const [passwordForm, setPasswordForm] = useState({
-    current_password: "",
-    new_password: "",
-    confirm_password: "",
-  });
-
-  const [editingAccount, setEditingAccount] = useState(false);
-  const [accountSaving, setAccountSaving] = useState(false);
-  const [passwordSaving, setPasswordSaving] = useState(false);
-
   const [hasProfile, setHasProfile] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
-  // Fetch lifestyle profile.
+  const [accountDetails, setAccountDetails] = useState(null);
+  const [accountLoading, setAccountLoading] = useState(true);
+
+  // Fetch lifestyle profile
   useEffect(() => {
     const fetchProfile = async () => {
       try {
@@ -107,7 +93,22 @@ function Profile() {
     fetchProfile();
   }, []);
 
-  // Lifestyle form handler.
+  // Fetch account and email verification details
+  useEffect(() => {
+    const fetchAccountDetails = async () => {
+      try {
+        const data = await apiRequest("/api/auth/me");
+        setAccountDetails(data);
+      } catch (err) {
+        console.error("Unable to fetch account details:", err);
+      } finally {
+        setAccountLoading(false);
+      }
+    };
+
+    fetchAccountDetails();
+  }, []);
+
   const handleChange = (event) => {
     const { name, value } = event.target;
 
@@ -120,139 +121,7 @@ function Profile() {
     setSuccess("");
   };
 
-  // Account form handler.
-  const handleAccountChange = (event) => {
-    const { name, value } = event.target;
-
-    setAccountForm((previous) => ({
-      ...previous,
-      [name]: value,
-    }));
-
-    setError("");
-    setSuccess("");
-  };
-
-  // Save account details.
-  const handleAccountSubmit = async (event) => {
-    event.preventDefault();
-
-    setError("");
-    setSuccess("");
-
-    const fullName = accountForm.full_name.trim();
-    const email = accountForm.email.trim();
-
-    if (fullName.length < 2 || fullName.length > 100) {
-      setError("Name must contain between 2 and 100 characters.");
-      return;
-    }
-
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      setError("Please enter a valid email address.");
-      return;
-    }
-
-    setAccountSaving(true);
-
-    try {
-      const updatedUser = await apiRequest("/api/auth/me", {
-        method: "PUT",
-        body: JSON.stringify({
-          full_name: fullName,
-          email: email.toLowerCase(),
-        }),
-      });
-
-      setUser(updatedUser);
-
-      setAccountForm({
-        full_name: updatedUser.full_name,
-        email: updatedUser.email,
-      });
-
-      setEditingAccount(false);
-      setSuccess("Account information updated successfully!");
-    } catch (err) {
-      setError(err.message || "Unable to update account information.");
-    } finally {
-      setAccountSaving(false);
-    }
-  };
-
-  // Cancel account editing.
-  const handleCancelAccountEdit = () => {
-    setAccountForm({
-      full_name: user?.full_name || "",
-      email: user?.email || "",
-    });
-
-    setEditingAccount(false);
-    setError("");
-    setSuccess("");
-  };
-
-  // Change account password.
-  const handlePasswordSubmit = async (event) => {
-    event.preventDefault();
-
-    setError("");
-    setSuccess("");
-
-    const { current_password, new_password, confirm_password } =
-      passwordForm;
-
-    if (new_password.length < 8 || new_password.length > 128) {
-      setError("New password must contain between 8 and 128 characters.");
-      return;
-    }
-
-    if (new_password !== confirm_password) {
-      setError("New password and confirmation do not match.");
-      return;
-    }
-
-    if (current_password === new_password) {
-      setError(
-        "New password must be different from your current password."
-      );
-      return;
-    }
-
-    setPasswordSaving(true);
-
-    try {
-      await apiRequest("/api/auth/change-password", {
-        method: "PUT",
-        body: JSON.stringify({
-          current_password,
-          new_password,
-        }),
-      });
-
-      setPasswordForm({
-        current_password: "",
-        new_password: "",
-        confirm_password: "",
-      });
-
-      logout();
-
-      navigate("/login", {
-        replace: true,
-        state: {
-          message:
-            "Password changed successfully. Please log in with your new password.",
-        },
-      });
-    } catch (err) {
-      setError(err.message || "Unable to change your password.");
-    } finally {
-      setPasswordSaving(false);
-    }
-  };
-
-  // Upload profile photo.
+  // Upload profile photo
   const handlePhotoChange = async (event) => {
     const file = event.target.files?.[0];
 
@@ -297,7 +166,7 @@ function Profile() {
     }
   };
 
-  // Remove profile photo.
+  // Remove profile photo
   const handleRemovePhoto = async () => {
     setPhotoUploading(true);
     setError("");
@@ -321,7 +190,7 @@ function Profile() {
     }
   };
 
-  // Save lifestyle profile.
+  // Save lifestyle profile
   const handleSubmit = async (event) => {
     event.preventDefault();
 
@@ -371,7 +240,6 @@ function Profile() {
     }
   };
 
-  // Reusable dropdown renderer.
   const renderSelect = (
     name,
     label,
@@ -395,6 +263,80 @@ function Profile() {
       </select>
     </div>
   );
+
+  // Profile completion calculation
+  const completionItems = [
+    {
+      label: "Profile photo",
+      completed: Boolean(user?.profile_photo_url),
+    },
+    {
+      label: "City",
+      completed: Boolean(form.city.trim()),
+    },
+    {
+      label: "Occupation",
+      completed: Boolean(form.occupation),
+    },
+    {
+      label: "About me",
+      completed: Boolean(form.bio.trim()),
+    },
+    {
+      label: "Monthly budget",
+      completed: form.budget_min !== "" && form.budget_max !== "",
+    },
+    {
+      label: "Sleep time",
+      completed: Boolean(form.sleep_time),
+    },
+    {
+      label: "Wake-up time",
+      completed: Boolean(form.wake_time),
+    },
+    {
+      label: "Work schedule",
+      completed: Boolean(form.work_schedule),
+    },
+    {
+      label: "Cleanliness preference",
+      completed: Boolean(form.cleanliness_level),
+    },
+    {
+      label: "Noise tolerance",
+      completed: Boolean(form.noise_tolerance),
+    },
+    {
+      label: "Food preference",
+      completed: Boolean(form.food_preference),
+    },
+    {
+      label: "Social personality",
+      completed: Boolean(form.social_level),
+    },
+    {
+      label: "Guest frequency",
+      completed: Boolean(form.guest_frequency),
+    },
+    {
+      label: "Pet preference",
+      completed: form.pets_allowed !== "",
+    },
+  ];
+
+  const completedCount = completionItems.filter(
+    (item) => item.completed
+  ).length;
+
+  const completionPercentage = Math.round(
+    (completedCount / completionItems.length) * 100
+  );
+
+  const missingItems = completionItems.filter(
+    (item) => !item.completed
+  );
+
+  const emailVerified = accountDetails?.email_verified;
 
   if (loading) {
     return (
@@ -426,10 +368,106 @@ function Profile() {
           <span>GET TO KNOW YOU</span>
           <h1>{hasProfile ? "Your lifestyle profile" : "Create your profile"}</h1>
           <p>
-            Tell us about your lifestyle, habits and preferences. We'll use
-            them to find roommates who match your rhythm.
+            Tell us about your lifestyle, habits and preferences.
+            We'll use them to find roommates who match your rhythm.
           </p>
         </div>
+
+        {/* Profile Completion Card */}
+        <section className="profile-completion-card">
+          <div className="profile-completion-header">
+            <div>
+              <span>YOUR PROGRESS</span>
+              <h2>Profile completeness</h2>
+              <p>
+                A complete profile helps NIVORA find more compatible
+                roommates.
+              </p>
+            </div>
+
+            <div className="profile-completion-score">
+              {completionPercentage}%
+            </div>
+          </div>
+
+          <div
+            className="profile-completion-track"
+            role="progressbar"
+            aria-label="Profile completion"
+            aria-valuenow={completionPercentage}
+            aria-valuemin={0}
+            aria-valuemax={100}
+          >
+            <div
+              className="profile-completion-fill"
+              style={{ width: `${completionPercentage}%` }}
+            />
+          </div>
+
+          <p className="profile-completion-count">
+            {completedCount} of {completionItems.length} sections completed
+          </p>
+
+          {missingItems.length > 0 ? (
+            <div className="profile-completion-missing">
+              <h3>Still to complete</h3>
+
+              <div className="profile-completion-list">
+                {missingItems.map((item) => (
+                  <div
+                    className="profile-completion-item"
+                    key={item.label}
+                  >
+                    <Circle size={15} />
+                    {item.label}
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className="profile-completion-success">
+              <CheckCircle2 size={19} />
+              Your lifestyle profile is 100% complete!
+            </div>
+          )}
+        </section>
+
+        {/* Email Verification Card */}
+        <section className="profile-verification-card">
+          <div className="profile-verification-icon">
+            <BadgeCheck size={24} />
+          </div>
+
+          <div className="profile-verification-content">
+            <h3>Email verification</h3>
+
+            <p>
+              {user?.email ||
+                accountDetails?.email ||
+                "Your registered email"}
+            </p>
+
+            {accountLoading ? (
+              <span className="verification-pending">
+                Checking verification status...
+              </span>
+            ) : emailVerified === true ? (
+              <span className="verification-success">
+                <CheckCircle2 size={15} />
+                Email verified
+              </span>
+            ) : emailVerified === false ? (
+              <span className="verification-warning">
+                <Circle size={15} />
+                Email not verified
+              </span>
+            ) : (
+              <span className="verification-pending">
+                Verification status unavailable
+              </span>
+            )}
+          </div>
+        </section>
 
         {error && <div className="profile-alert error">{error}</div>}
 
@@ -440,227 +478,6 @@ function Profile() {
           </div>
         )}
 
-        {/* Account Information */}
-        <section className="profile-form-section account-info-section">
-          <div className="profile-section-title">
-            <UserRound size={21} />
-            <div>
-              <h2>Account information</h2>
-              <p>Manage your name and email address.</p>
-            </div>
-          </div>
-
-          <form onSubmit={handleAccountSubmit}>
-            {editingAccount ? (
-              <>
-                <div className="profile-form-grid">
-                  <div className="profile-field">
-                    <label htmlFor="account_full_name">Full name</label>
-                    <input
-                      id="account_full_name"
-                      name="full_name"
-                      type="text"
-                      value={accountForm.full_name}
-                      onChange={handleAccountChange}
-                      placeholder="Enter your full name"
-                      minLength={2}
-                      maxLength={100}
-                      required
-                    />
-                  </div>
-
-                  <div className="profile-field">
-                    <label htmlFor="account_email">Email address</label>
-                    <input
-                      id="account_email"
-                      name="email"
-                      type="email"
-                      value={accountForm.email}
-                      onChange={handleAccountChange}
-                      placeholder="Enter your email"
-                      required
-                    />
-                  </div>
-                </div>
-
-                <div className="profile-account-actions">
-                  <button
-                    type="submit"
-                    className="profile-save-button"
-                    disabled={accountSaving}
-                  >
-                    {accountSaving ? (
-                      <>
-                        <LoaderCircle
-                          className="profile-spinner"
-                          size={18}
-                        />
-                        Saving...
-                      </>
-                    ) : (
-                      <>
-                        <Save size={18} />
-                        Save changes
-                      </>
-                    )}
-                  </button>
-
-                  <button
-                    type="button"
-                    className="profile-account-cancel"
-                    onClick={handleCancelAccountEdit}
-                    disabled={accountSaving}
-                  >
-                    <X size={17} />
-                    Cancel
-                  </button>
-                </div>
-              </>
-            ) : (
-              <>
-                <div className="profile-form-grid">
-                  <div className="profile-field">
-                    <label>Full name</label>
-                    <button
-                      type="button"
-                      className="profile-account-value profile-account-clickable"
-                      onClick={() => setEditingAccount(true)}
-                    >
-                      <UserRound size={17} />
-                      <span>{user?.full_name || "Not available"}</span>
-                      <Pencil size={15} />
-                    </button>
-                  </div>
-
-                  <div className="profile-field">
-                    <label>Email address</label>
-                    <button
-                      type="button"
-                      className="profile-account-value profile-account-clickable"
-                      onClick={() => setEditingAccount(true)}
-                    >
-                      <Mail size={17} />
-                      <span>{user?.email || "Not available"}</span>
-                      <Pencil size={15} />
-                    </button>
-                  </div>
-                </div>
-
-                <div className="profile-account-actions">
-                  <button
-                    type="button"
-                    className="profile-photo-upload"
-                    onClick={() => setEditingAccount(true)}
-                  >
-                    <Pencil size={16} />
-                    Edit account details
-                  </button>
-                </div>
-              </>
-            )}
-          </form>
-        </section>
-
-        {/* Security & Password */}
-        <section className="profile-form-section account-info-section">
-          <div className="profile-section-title">
-            <LockKeyhole size={21} />
-            <div>
-              <h2>Security & password</h2>
-              <p>Keep your NIVORA account secure.</p>
-            </div>
-          </div>
-
-          <form onSubmit={handlePasswordSubmit}>
-            <div className="profile-form-grid">
-              <div className="profile-field full-width">
-                <label htmlFor="current_password">Current password</label>
-                <input
-                  id="current_password"
-                  type="password"
-                  value={passwordForm.current_password}
-                  onChange={(event) =>
-                    setPasswordForm((previous) => ({
-                      ...previous,
-                      current_password: event.target.value,
-                    }))
-                  }
-                  placeholder="Enter your current password"
-                  maxLength={128}
-                  autoComplete="current-password"
-                  required
-                />
-              </div>
-
-              <div className="profile-field">
-                <label htmlFor="new_password">New password</label>
-                <input
-                  id="new_password"
-                  type="password"
-                  value={passwordForm.new_password}
-                  onChange={(event) =>
-                    setPasswordForm((previous) => ({
-                      ...previous,
-                      new_password: event.target.value,
-                    }))
-                  }
-                  placeholder="At least 8 characters"
-                  minLength={8}
-                  maxLength={128}
-                  autoComplete="new-password"
-                  required
-                />
-              </div>
-
-              <div className="profile-field">
-                <label htmlFor="confirm_password">
-                  Confirm new password
-                </label>
-                <input
-                  id="confirm_password"
-                  type="password"
-                  value={passwordForm.confirm_password}
-                  onChange={(event) =>
-                    setPasswordForm((previous) => ({
-                      ...previous,
-                      confirm_password: event.target.value,
-                    }))
-                  }
-                  placeholder="Re-enter your new password"
-                  minLength={8}
-                  maxLength={128}
-                  autoComplete="new-password"
-                  required
-                />
-              </div>
-            </div>
-
-            <div className="profile-account-actions">
-              <button
-                type="submit"
-                className="profile-save-button"
-                disabled={passwordSaving}
-              >
-                {passwordSaving ? (
-                  <>
-                    <LoaderCircle
-                      className="profile-spinner"
-                      size={18}
-                    />
-                    Updating...
-                  </>
-                ) : (
-                  <>
-                    <LockKeyhole size={17} />
-                    Change password
-                  </>
-                )}
-              </button>
-            </div>
-          </form>
-        </section>
-
-        {/* Lifestyle Profile Form */}
         <form className="profile-form" onSubmit={handleSubmit}>
           {/* Basic Information */}
           <section className="profile-form-section">
@@ -676,7 +493,10 @@ function Profile() {
             <div className="profile-photo-section">
               <div className="profile-photo-preview">
                 {user?.profile_photo_url ? (
-                  <img src={user.profile_photo_url} alt="Your profile" />
+                  <img
+                    src={user.profile_photo_url}
+                    alt="Your profile"
+                  />
                 ) : (
                   <span>
                     {(user?.full_name || "User")
@@ -692,7 +512,7 @@ function Profile() {
               <div className="profile-photo-info">
                 <h3>Profile photo</h3>
                 <p>Help your potential roommates recognize you.</p>
-                <small>JPG, PNG or WEBP - Maximum 5 MB</small>
+                <small>JPG, PNG or WEBP · Maximum 5 MB</small>
 
                 <div className="profile-photo-actions">
                   <input
@@ -862,7 +682,9 @@ function Profile() {
               <Heart size={21} />
               <div>
                 <h2>Lifestyle preferences</h2>
-                <p>Find people whose habits feel comfortable with yours.</p>
+                <p>
+                  Find people whose habits feel comfortable with yours.
+                </p>
               </div>
             </div>
 
@@ -874,9 +696,12 @@ function Profile() {
               ])}
 
               {renderSelect("noise_tolerance", "Noise tolerance", [
-                { value: "low", label: "Low - prefer quiet" },
+                { value: "low", label: "Low — prefer quiet" },
                 { value: "medium", label: "Medium" },
-                { value: "high", label: "High - comfortable with noise" },
+                {
+                  value: "high",
+                  label: "High — comfortable with noise",
+                },
               ])}
 
               {renderSelect("food_preference", "Food preference", [
@@ -923,7 +748,10 @@ function Profile() {
             >
               {saving ? (
                 <>
-                  <LoaderCircle className="profile-spinner" size={18} />
+                  <LoaderCircle
+                    className="profile-spinner"
+                    size={18}
+                  />
                   Saving...
                 </>
               ) : (
